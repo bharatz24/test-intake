@@ -1,13 +1,14 @@
 // DEMO ONLY — new violations to test per-error Resolve in the Spec Review tab.
 const express = require('express');
 const { pool } = require('../db');
+const { NotFoundError } = require('../errors');
 
 const router = express.Router();
 
 router.get('/claims/:id', async (req, res) => {
   // EH005: string-built SQL
   const result = await pool.query('SELECT * FROM claims WHERE id = $1', [req.params.id]);
-  if (!result.rows.length) throw 'Claim not found'; // EH001: raw string thrown
+  if (!result.rows.length) throw new NotFoundError('Claim');
   res.json(result.rows[0]);
 });
 
