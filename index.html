@@ -292,6 +292,48 @@
     .sr-empty { color: var(--muted); }
     .sr-note { font-size: .82rem; color: var(--muted); margin-top: 18px; }
 
+    /* ---------- Processing splash (stopwatch) ---------- */
+    .sr-progress {
+      position: relative; overflow: hidden; display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center;
+      padding: 18px 20px 22px; margin-bottom: 18px; border-radius: 16px; color: #fff;
+      background: radial-gradient(circle at 10% 20%, rgba(124, 92, 255, .55), transparent 55%), radial-gradient(circle at 90% 80%, rgba(0, 200, 255, .3), transparent 50%), var(--bg);
+      box-shadow: 0 14px 34px rgba(20, 20, 60, .28);
+      animation: sr-pop .35s cubic-bezier(.2, .9, .3, 1.3);
+    }
+    .sr-progress[hidden] { display: none; }
+    @keyframes sr-pop { from { opacity: 0; transform: scale(.96) translateY(-6px); } to { opacity: 1; transform: none; } }
+    .sr-watch { width: 64px; height: 64px; position: relative; }
+    .sr-watch svg { width: 100%; height: 100%; overflow: visible; }
+    .sr-watch .face { fill: rgba(255,255,255,.08); stroke: rgba(255,255,255,.35); stroke-width: 3; }
+    .sr-watch .crown { fill: rgba(255,255,255,.6); }
+    .sr-watch .arc { fill: none; stroke: #8f8bff; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 40 140; transform-origin: 32px 34px; animation: sr-spin 1.4s linear infinite; }
+    .sr-watch .hand { stroke: #fff; stroke-width: 3; stroke-linecap: round; transform-origin: 32px 34px; animation: sr-spin 4s steps(60) infinite; }
+    .sr-watch .hub { fill: #fff; }
+    @keyframes sr-spin { to { transform: rotate(360deg); } }
+    .sr-progress-title { margin: 0; font-weight: 700; font-size: 1.05rem; }
+    .sr-progress-sub { margin: 2px 0 10px; color: #c9cbe6; font-size: .88rem; }
+    .sr-timer { font-family: ui-monospace, Consolas, monospace; font-size: 1.9rem; font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+    .sr-timer small { display: block; font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #9fa3c8; text-align: right; }
+    .sr-stepper { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
+    .sr-stepper li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: .78rem; font-weight: 600; background: rgba(255,255,255,.08); color: #9fa3c8; }
+    .sr-stepper li::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .6; }
+    .sr-stepper li.done { color: #7fe0b0; }
+    .sr-stepper li.done::before { opacity: 1; }
+    .sr-stepper li.now { color: #fff; background: rgba(143, 139, 255, .35); }
+    .sr-stepper li.now::before { opacity: 1; animation: pulse .8s infinite alternate; }
+    .sr-stepper li[hidden] { display: none; }
+    .sr-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .sr-bar::after { content: ''; position: absolute; top: 0; bottom: 0; width: 35%; background: linear-gradient(90deg, transparent, #8f8bff, #2fd0ff, transparent); animation: sr-slide 1.3s ease-in-out infinite; }
+    @keyframes sr-slide { from { left: -35%; } to { left: 100%; } }
+    .sr-progress.is-done .sr-bar::after, .sr-progress.is-done .arc, .sr-progress.is-done .hand { animation: none; }
+    .sr-progress.is-done .sr-bar::after { left: 0; width: 100%; background: var(--success); }
+    .sr-progress.is-failed .sr-bar::after { background: var(--error); }
+    .sr-progress.is-done .arc { stroke: #7fe0b0; stroke-dasharray: none; }
+    .sr-progress.is-failed .arc { stroke: #ff8a8a; }
+    @media (prefers-reduced-motion: reduce) {
+      .sr-progress, .sr-watch .arc, .sr-watch .hand, .sr-bar::after, .sr-stepper li.now::before { animation: none !important; }
+    }
+
     /* ---------- Responsive ---------- */
     @media (max-width: 640px) {
       .hero { padding: 72px 20px 100px; }
@@ -301,6 +343,9 @@
       .success dl { grid-template-columns: 1fr; }
       .success dd { margin-bottom: 6px; }
       .sr-counts { grid-template-columns: 1fr; }
+      .sr-progress { grid-template-columns: auto 1fr; }
+      .sr-timer { grid-column: 1 / -1; text-align: left; font-size: 1.5rem; }
+      .sr-timer small { text-align: left; }
       .sr-detail > td { padding-left: 14px; }
       .sr-detail dl { grid-template-columns: 1fr; }
       .steps li { grid-template-columns: 1fr; gap: 0; }
@@ -415,6 +460,30 @@
           <button type="button" class="btn btn-ghost" id="sr-run">Run review</button>
           <button type="button" class="btn btn-primary" id="sr-fix">Fix all with agent</button>
         </div>
+      </div>
+
+      <div class="sr-progress" id="sr-progress" hidden>
+        <div class="sr-watch" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <rect class="crown" x="28" y="0" width="8" height="5" rx="2"></rect>
+            <circle class="face" cx="32" cy="34" r="26"></circle>
+            <circle class="arc" cx="32" cy="34" r="26"></circle>
+            <line class="hand" x1="32" y1="34" x2="32" y2="15"></line>
+            <circle class="hub" cx="32" cy="34" r="3"></circle>
+          </svg>
+        </div>
+        <div>
+          <p class="sr-progress-title" id="sr-progress-title" role="status" aria-live="polite">Orchestration agent started</p>
+          <p class="sr-progress-sub" id="sr-progress-sub">Preparing…</p>
+          <ol class="sr-stepper" id="sr-stepper" aria-label="Progress">
+            <li data-step="review">Review</li>
+            <li data-step="fix">Fix agent</li>
+            <li data-step="recheck">Re-check</li>
+            <li data-step="done">Done</li>
+          </ol>
+        </div>
+        <div class="sr-timer" aria-label="Elapsed time"><span id="sr-timer">00:00</span><small>elapsed</small></div>
+        <div class="sr-bar" aria-hidden="true"></div>
       </div>
 
       <div class="sr-status" id="sr-status" role="status" aria-live="polite">
@@ -690,8 +759,12 @@
       $('sr-expand').addEventListener('click', () => { currentFindings.forEach(f => expanded.add(keyOf(f))); lastFindingsKey = ''; refresh(); });
       $('sr-collapse').addEventListener('click', () => { expanded.clear(); lastFindingsKey = ''; refresh(); });
 
+      let lastReport = null;
       function render(data) {
         const s = data.state;
+        // While a new run has not produced its report yet, keep showing the previous one.
+        if (s && s.report) lastReport = s.report;
+        else if (s && data.running && lastReport) s.report = lastReport;
         const r = s && s.report;
         const badge = $('spec-badge');
         badge.textContent = r ? (r.errors || '✓') : '–';
@@ -716,9 +789,92 @@
         $('sr-run').disabled = busy;
         $('sr-fix').disabled = busy;
         $('sr-fix').textContent = busy ? 'Agent running…' : 'Fix all with agent';
+        renderProgress(data);
         $('sr-note').textContent = data.autocommit
           ? 'Auto-commit after a fix: on · auto-push: ' + (data.autopush ? 'on' : 'off') + ' (git config spec-review.autocommit / spec-review.autopush).'
           : 'Auto-commit: off — the agent resolves errors and leaves the changes for you to review and commit (git config spec-review.autocommit).';
+      }
+
+      // ---------- Processing splash with stopwatch ----------
+      const FINAL = new Set(['passed', 'failed', 'resolved', 'error']);
+      const progress = { active: false, startMs: 0, clickMs: 0, kind: null, target: null, doneAt: 0, hideTimer: null, tick: null };
+      const fmt = ms => {
+        const t = Math.max(0, Math.floor(ms / 1000));
+        const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
+        return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+      };
+      const human = ms => { const t = Math.floor(ms / 1000); return t < 1 ? 'under 1s' : t < 60 ? t + 's' : Math.floor(t / 60) + 'm ' + (t % 60) + 's'; };
+
+      function setStepper(phase, withFix) {
+        const order = ['review', 'fix', 'recheck', 'done'];
+        const at = order.indexOf(phase);
+        $('sr-stepper').querySelectorAll('li').forEach(li => {
+          const i = order.indexOf(li.dataset.step);
+          li.hidden = !withFix && (li.dataset.step === 'fix' || li.dataset.step === 'recheck');
+          li.classList.toggle('done', i < at || phase === 'done');
+          li.classList.toggle('now', i === at && phase !== 'done');
+          if (i === at && phase !== 'done') li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+        });
+      }
+
+      function showProgress(kind, target, startMs) {
+        clearTimeout(progress.hideTimer);
+        Object.assign(progress, { active: true, kind, target, startMs: startMs || Date.now(), doneAt: 0 });
+        const box = $('sr-progress');
+        box.classList.remove('is-done', 'is-failed');
+        box.hidden = false;
+        $('sr-progress-title').textContent = kind === 'run' ? 'Spec Review started' : 'Orchestration agent started';
+        $('sr-progress-sub').textContent = target
+          ? 'Resolving ' + target.rule + ' in ' + target.file + ':' + target.line + '…'
+          : kind === 'run' ? 'Checking the code against error-handling-spec.md…' : 'Preparing…';
+        setStepper('review', kind !== 'run');
+        clearInterval(progress.tick);
+        progress.tick = setInterval(() => { $('sr-timer').textContent = fmt(Date.now() - progress.startMs); }, 250);
+        $('sr-timer').textContent = '00:00';
+      }
+
+      function finishProgress(s) {
+        if (!progress.active || progress.doneAt) return;
+        progress.doneAt = Date.now();
+        // Let quick runs stay visible long enough to be seen.
+        const minVisible = Math.max(0, 1200 - (progress.doneAt - progress.clickMs));
+        setTimeout(() => {
+          clearInterval(progress.tick);
+          const started = s.startedAt ? Date.parse(s.startedAt) : progress.startMs;
+          const took = Date.parse(s.updatedAt || new Date().toISOString()) - started;
+          $('sr-timer').textContent = fmt(took);
+          const ok = s.status === 'passed' || s.status === 'resolved';
+          const box = $('sr-progress');
+          box.classList.add('is-done');
+          box.classList.toggle('is-failed', !ok);
+          setStepper('done', progress.kind !== 'run');
+          $('sr-progress-title').textContent = (ok ? '✓ Done in ' : '✕ Stopped after ') + human(took);
+          const last = s.steps[s.steps.length - 1];
+          $('sr-progress-sub').textContent = last ? last.message : s.status;
+          progress.hideTimer = setTimeout(() => { box.hidden = true; progress.active = false; }, ok ? 6000 : 12000);
+        }, minVisible);
+      }
+
+      function renderProgress(data) {
+        const s = data.state;
+        if (data.running && s && !FINAL.has(s.status)) {
+          // A run is in progress (started here, by the git hook, or in another tab).
+          const startMs = s.startedAt ? Date.parse(s.startedAt) : Date.now();
+          if (!progress.active || progress.doneAt || Math.abs(progress.startMs - startMs) > 1500) {
+            const kind = /fix/.test(s.mode) ? 'fix' : 'run';
+            showProgress(kind, s.target, startMs);
+          }
+          const last = s.steps[s.steps.length - 1];
+          let phase = 'review';
+          if (s.status === 'fixing') phase = 'fix';
+          if (last && last.stage === 're-reviewed') phase = 'recheck';
+          if (s.status === 'committing' || s.status === 'pushing') phase = 'recheck';
+          setStepper(phase, progress.kind !== 'run');
+          const label = { review: 'Reviewing code against the spec…', fix: 'Claude Code fix agent is editing the code' + (s.attempts > 1 ? ' (attempt ' + s.attempts + ')' : '') + '…', recheck: 'Re-checking the fix…' }[phase];
+          $('sr-progress-sub').textContent = s.target ? label + ' — ' + s.target.rule + ' in ' + s.target.file : label;
+          return;
+        }
+        if (progress.active && s && FINAL.has(s.status) && Date.parse(s.startedAt) >= progress.clickMs - 3000) finishProgress(s);
       }
 
       let timer = null;
@@ -737,6 +893,8 @@
 
       async function start(kind, target) {
         $('sr-run').disabled = $('sr-fix').disabled = true;
+        progress.clickMs = Date.now();
+        showProgress(kind, target, progress.clickMs);   // instant feedback before the server answers
         try {
           const res = await fetch('/api/spec-review/' + kind, {
             method: 'POST',
@@ -751,6 +909,7 @@
           busy = true;
         } catch (err) {
           $('sr-status').innerHTML = '<span class="dot error"></span><span>' + esc(err.message) + '</span>';
+          finishProgress({ status: 'error', startedAt: new Date(progress.clickMs).toISOString(), updatedAt: new Date().toISOString(), steps: [{ message: err.message }] });
         }
         lastFindingsKey = '';
         setTimeout(refresh, 600);

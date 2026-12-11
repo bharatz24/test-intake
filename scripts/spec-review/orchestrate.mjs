@@ -258,9 +258,11 @@ async function main() {
     return finish('failed', 'Review passes but the agent changed no files that could be committed.');
   }
   if (NO_COMMIT) {
-    state.changedFiles = changed;
-    if (skipped.length) step('note', `The agent also edited files that already had your own changes: ${skipped.join(', ')}`);
-    step('changed', `Fixes left uncommitted in ${changed.length} file(s): ${changed.join(', ')} — review and commit them yourself.`);
+    // Nothing is committed, so every file the agent edited counts — including ones you already had open changes in.
+    const edited = [...changed, ...skipped];
+    state.changedFiles = edited;
+    if (!edited.length) return finish('resolved', `${TARGET ? `${TARGET.rule} in ${TARGET.file}` : 'Spec errors'} no longer reported; no files changed.`);
+    step('changed', `Fixes left uncommitted in ${edited.length} file(s): ${edited.join(', ')} — review and commit them yourself.`);
     return finish('resolved', `${TARGET ? `${TARGET.rule} in ${TARGET.file} resolved` : 'All spec errors resolved'} (not committed).`);
   }
   if (skipped.length) step('note', `The agent also edited files that had your own uncommitted changes; not committing them: ${skipped.join(', ')}`);
