@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.get('/claims/:id', async (req, res) => {
   // EH005: string-built SQL
-  const result = await pool.query('SELECT * FROM claims WHERE id = ' + req.params.id);
+  const result = await pool.query('SELECT * FROM claims WHERE id = $1', [req.params.id]);
   if (!result.rows.length) throw 'Claim not found'; // EH001: raw string thrown
   res.json(result.rows[0]);
 });
