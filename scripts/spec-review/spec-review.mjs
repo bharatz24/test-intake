@@ -2,7 +2,7 @@
 // Specification Review — checks the repo against error-handling-spec.md.
 // Zero dependencies. Runs locally and in .github/workflows/spec-review.yml.
 //
-//   node scripts/spec-review/spec-review.mjs [--root <dir>] [--strict] [--json]
+//   node scripts/spec-review/spec-review.mjs [--root <dir>] [--strict] [--json] [--report <file.json>]
 //
 // Exit code 1 when any error-level finding exists (or any finding with --strict).
 // Suppress a deliberate exception on the same or previous line:
@@ -20,17 +20,17 @@ const SELF = path.resolve(fileURLToPath(import.meta.url));
 const SELF_DIR = path.dirname(SELF); // the reviewer and its tests contain example violations on purpose
 
 export const RULES = {
-  EH000: { severity: 'error', title: 'Skill catalog drifted from spec §3' },
-  EH001: { severity: 'error', title: 'Raw string thrown (spec §4.1)' },
-  EH002: { severity: 'error', title: 'Error code not in catalog (spec §3)' },
-  EH003: { severity: 'error', title: 'Empty catch block (spec §1.1)' },
-  EH004: { severity: 'error', title: 'Raw error/stack sent in a response (spec §1.2, §4.3)' },
-  EH005: { severity: 'error', title: 'String-built SQL (spec §5.4)' },
-  EH006: { severity: 'error', title: 'Claude API called from browser code (spec §6.1)' },
-  EH007: { severity: 'warning', title: 'Outbound call without timeout (spec §4.6, §7.1)' },
-  EH008: { severity: 'warning', title: 'Sensitive data in log call (spec §1.6)' },
-  EH009: { severity: 'warning', title: 'Bare new Error() in API code — prefer AppError (spec §4.1)' },
-  EH010: { severity: 'error', title: 'Skill does not follow the standard structure' },
+  EH000: { severity: 'error', title: 'Skill catalog drifted from spec §3', spec: '§3', fix: 'Make the skill catalog table match error-handling-spec.md §3 exactly (codes and HTTP statuses).' },
+  EH001: { severity: 'error', title: 'Raw string thrown (spec §4.1)', spec: '§4.1', fix: "Throw an AppError subclass, e.g. throw new NotFoundError('Policy')." },
+  EH002: { severity: 'error', title: 'Error code not in catalog (spec §3)', spec: '§3', fix: 'Use an existing catalog code (e.g. UPSTREAM_UNAVAILABLE), or add the new code to spec §3 first.' },
+  EH003: { severity: 'error', title: 'Empty catch block (spec §1.1)', spec: '§1.1', fix: 'Handle the error, or log it with requestId and rethrow / call next(err).' },
+  EH004: { severity: 'error', title: 'Raw error/stack sent in a response (spec §1.2, §4.3)', spec: '§1.2, §4.3', fix: 'Remove the try/catch response and call next(err); the central error handler builds the envelope.' },
+  EH005: { severity: 'error', title: 'String-built SQL (spec §5.4)', spec: '§5.4', fix: "Use a parameterized query: pool.query('... WHERE id = $1', [id])." },
+  EH006: { severity: 'error', title: 'Claude API called from browser code (spec §6.1)', spec: '§6.1', fix: 'Move the Claude call to a Node API endpoint and call that endpoint through apiClient.' },
+  EH007: { severity: 'warning', title: 'Outbound call without timeout (spec §4.6, §7.1)', spec: '§4.6, §7.1', fix: 'Pass signal: AbortSignal.timeout(30_000) (third-party) or 10_000 (internal).' },
+  EH008: { severity: 'warning', title: 'Sensitive data in log call (spec §1.6)', spec: '§1.6', fix: 'Log IDs and field names only — never passwords, tokens or req.body.' },
+  EH009: { severity: 'warning', title: 'Bare new Error() in API code — prefer AppError (spec §4.1)', spec: '§4.1', fix: 'Throw the matching AppError subclass (e.g. ValidationError with field details).' },
+  EH010: { severity: 'error', title: 'Skill does not follow the standard structure', spec: 'SKILL.md format', fix: 'Add frontmatter (name = folder, description "Use when…") and Overview / When to use / checklist sections.' },
 };
 
 // ---------- helpers ----------
@@ -269,7 +269,32 @@ export function review(root) {
     }
   }
 
-  return findings.map((f) => ({ ...f, severity: RULES[f.rule].severity, title: RULES[f.rule].title }));
+  const cache = new Map();
+  const snippetFor = (file, line) => {
+    if (!cache.has(file)) {
+      try { cache.set(file, fs.readFileSync(path.join(root, file), 'utf8').split(/\r?\n/)); } catch { cache.set(file, []); }
+    }
+    const lines = cache.get(file);
+    const from = Math.max(1, line - 2);
+    const to = Math.min(lines.length, line + 2);
+    const out = [];
+    for (let n = from; n <= to; n++) out.push({ line: n, text: lines[n - 1], hit: n === line });
+    return out;
+  };
+  return findings.map((f) => ({
+    ...f,
+    severity: RULES[f.rule].severity,
+    title: RULES[f.rule].title,
+    spec: RULES[f.rule].spec,
+    fix: RULES[f.rule].fix,
+    snippet: snippetFor(f.file, f.line),
+  }));
+}
+
+export function buildReport(root) {
+  const findings = review(root);
+  const errors = findings.filter((f) => f.severity === 'error').length;
+  return { generatedAt: new Date().toISOString(), errors, warnings: findings.length - errors, findings };
 }
 
 function writeSummary(findings, errors, warnings) {
@@ -292,10 +317,15 @@ function main(argv) {
   const root = path.resolve(rootIdx >= 0 ? args[rootIdx + 1] : process.cwd());
   const strict = args.includes('--strict');
   const asJson = args.includes('--json');
+  const reportIdx = args.indexOf('--report');
 
-  const findings = review(root);
-  const errors = findings.filter((f) => f.severity === 'error').length;
-  const warnings = findings.length - errors;
+  const report = buildReport(root);
+  const { findings, errors, warnings } = report;
+  if (reportIdx >= 0) {
+    const out = path.resolve(args[reportIdx + 1]);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify(report, null, 2));
+  }
 
   if (asJson) {
     console.log(JSON.stringify({ errors, warnings, findings }, null, 2));

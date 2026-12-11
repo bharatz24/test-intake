@@ -201,6 +201,62 @@
 
     footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 16px 40px; }
 
+    /* ---------- Tabs ---------- */
+    .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+    .tab {
+      border: 0; cursor: pointer; font: inherit; font-weight: 600; font-size: .95rem;
+      padding: 10px 18px; border-radius: 999px; color: #fff; background: rgba(255,255,255,.14);
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .tab[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 8px 20px rgba(20,20,60,.18); }
+    .tab:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .badge { min-width: 22px; padding: 1px 7px; border-radius: 999px; font-size: .75rem; background: var(--line); color: var(--ink); }
+    .badge.err { background: var(--error); color: #fff; }
+    .badge.ok { background: var(--success); color: #fff; }
+    [role="tabpanel"][hidden] { display: none; }
+
+    /* ---------- Spec Review panel ---------- */
+    .sr-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .sr-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sr-actions .btn { padding: 10px 16px; font-size: .9rem; }
+    .btn[disabled] { opacity: .55; cursor: not-allowed; }
+    .sr-status { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: var(--radius); background: #f1f2f9; margin-bottom: 18px; }
+    .sr-status strong { text-transform: capitalize; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+    .dot.passed, .dot.resolved { background: var(--success); }
+    .dot.failed, .dot.error { background: var(--error); }
+    .dot.running { background: var(--accent); animation: pulse 1s infinite alternate; }
+    @keyframes pulse { to { opacity: .3; } }
+    .sr-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+    .sr-count { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+    .sr-count b { display: block; font-size: 1.5rem; }
+    .sr-count span { color: var(--muted); font-size: .85rem; }
+    .sr-section { margin: 22px 0 10px; font-size: 1.05rem; }
+    .finding { border: 1px solid var(--line); border-left: 4px solid var(--error); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+    .finding.sev-warning { border-left-color: #d98a1a; }
+    .finding header { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-bottom: 6px; }
+    .finding .rule { font-weight: 700; }
+    .finding .sev { font-size: .72rem; font-weight: 700; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: #fde8e8; color: var(--error); }
+    .finding.sev-warning .sev { background: #fdf1dc; color: #a2620a; }
+    .finding .loc { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; color: var(--muted); }
+    .finding p { margin: 4px 0; }
+    .finding .fix { color: var(--success); }
+    pre.code, pre.log {
+      margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--bg); color: #e6e7f2;
+      font-size: .8rem; line-height: 1.55; overflow-x: auto; font-family: ui-monospace, Consolas, monospace;
+    }
+    pre.code > span { display: block; min-height: 1.55em; }
+    pre.code .hit { background: rgba(217, 58, 58, .35); }
+    pre.code .ln { color: #8a8ea8; user-select: none; display: inline-block; width: 3.2em; }
+    pre.log { max-height: 320px; white-space: pre-wrap; }
+    .steps { list-style: none; padding: 0; margin: 0; font-size: .88rem; }
+    .steps li { padding: 6px 0; border-bottom: 1px dashed var(--line); display: grid; grid-template-columns: 82px 110px 1fr; gap: 8px; }
+    .steps time { color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+    .history { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    .history th, .history td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+    .sr-empty { color: var(--muted); }
+    .sr-note { font-size: .82rem; color: var(--muted); margin-top: 18px; }
+
     /* ---------- Responsive ---------- */
     @media (max-width: 640px) {
       .hero { padding: 72px 20px 100px; }
@@ -209,6 +265,8 @@
       .actions .btn { flex: 1; text-align: center; }
       .success dl { grid-template-columns: 1fr; }
       .success dd { margin-bottom: 6px; }
+      .sr-counts { grid-template-columns: 1fr; }
+      .steps li { grid-template-columns: 1fr; gap: 0; }
     }
   </style>
 </head>
@@ -224,7 +282,14 @@
   </header>
 
   <main>
-    <section class="card" aria-labelledby="form-title">
+    <div class="tabs" role="tablist" aria-label="Page sections">
+      <button class="tab" role="tab" id="tab-form" aria-controls="panel-form" aria-selected="true">User details</button>
+      <button class="tab" role="tab" id="tab-spec" aria-controls="panel-spec" aria-selected="false" tabindex="-1">
+        Spec Review <span class="badge" id="spec-badge">–</span>
+      </button>
+    </div>
+
+    <section class="card" role="tabpanel" id="panel-form" aria-labelledby="tab-form">
       <h2 id="form-title">User details</h2>
       <p class="sub">Fields marked <span class="req">*</span> are required.</p>
 
@@ -301,6 +366,46 @@
       </form>
 
       <div class="success" id="success" role="status" tabindex="-1"></div>
+    </section>
+
+    <section class="card" role="tabpanel" id="panel-spec" aria-labelledby="tab-spec" hidden>
+      <div class="sr-head">
+        <div>
+          <h2>Spec Review</h2>
+          <p class="sub" style="margin:0">Error log for <code>error-handling-spec.md</code>. Runs after every commit.</p>
+        </div>
+        <div class="sr-actions">
+          <button type="button" class="btn btn-ghost" id="sr-run">Run review</button>
+          <button type="button" class="btn btn-primary" id="sr-fix">Fix with agent</button>
+        </div>
+      </div>
+
+      <div class="sr-status" id="sr-status" role="status" aria-live="polite">
+        <span class="dot"></span><span>Loading…</span>
+      </div>
+
+      <div class="sr-counts">
+        <div class="sr-count"><b id="sr-errors">–</b><span>Errors</span></div>
+        <div class="sr-count"><b id="sr-warnings">–</b><span>Warnings</span></div>
+        <div class="sr-count"><b id="sr-commit">–</b><span>Commit reviewed</span></div>
+      </div>
+
+      <h3 class="sr-section">Error log</h3>
+      <div id="sr-findings"><p class="sr-empty">No report yet.</p></div>
+
+      <h3 class="sr-section">Orchestrator steps</h3>
+      <ol class="steps" id="sr-steps"><li class="sr-empty">No run yet.</li></ol>
+
+      <h3 class="sr-section">Fix agent log</h3>
+      <pre class="log" id="sr-agent-log">No agent run yet.</pre>
+
+      <h3 class="sr-section">Run history</h3>
+      <div style="overflow-x:auto"><table class="history">
+        <thead><tr><th>Finished</th><th>Commit</th><th>Mode</th><th>Status</th><th>Errors before → after</th><th>Fix commit</th></tr></thead>
+        <tbody id="sr-history"><tr><td colspan="6" class="sr-empty">No runs yet.</td></tr></tbody>
+      </table></div>
+
+      <p class="sr-note" id="sr-note"></p>
     </section>
   </main>
 
@@ -427,6 +532,128 @@
         form.scrollIntoView({ behavior: 'smooth', block: 'start' });
         setTimeout(() => form.firstName.focus({ preventScroll: true }), 400);
       });
+    })();
+  </script>
+  <script>
+    // ---------- Tabs + Spec Review error log ----------
+    (function () {
+      const tabs = [document.getElementById('tab-form'), document.getElementById('tab-spec')];
+      const panels = { 'tab-form': document.getElementById('panel-form'), 'tab-spec': document.getElementById('panel-spec') };
+
+      function select(tab) {
+        tabs.forEach(t => {
+          const on = t === tab;
+          t.setAttribute('aria-selected', String(on));
+          t.tabIndex = on ? 0 : -1;
+          panels[t.id].hidden = !on;
+        });
+        if (tab.id === 'tab-spec') { history.replaceState(null, '', '#spec-review'); refresh(); }
+        else history.replaceState(null, '', location.pathname);
+      }
+      tabs.forEach((t, i) => {
+        t.addEventListener('click', () => select(t));
+        t.addEventListener('keydown', e => {
+          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+          const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+          next.focus(); select(next);
+        });
+      });
+
+      const $ = id => document.getElementById(id);
+      const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+      const time = iso => iso ? new Date(iso).toLocaleTimeString() : '';
+      const RUNNING = new Set(['reviewing', 'fixing', 'committing', 'pushing']);
+      let busy = false;
+
+      function renderStatus(data) {
+        const s = data.state;
+        const box = $('sr-status');
+        if (!s) { box.innerHTML = '<span class="dot"></span><span>No review has run yet. Press <b>Run review</b>.</span>'; return; }
+        const live = data.running && RUNNING.has(s.status);
+        const label = live ? s.status + '…' : s.status;
+        const last = s.steps[s.steps.length - 1];
+        box.innerHTML = '<span class="dot ' + (live ? 'running' : esc(s.status)) + '"></span>' +
+          '<span><strong>' + esc(label) + '</strong> — ' + esc(last ? last.message : '') +
+          ' <span class="sr-empty">(' + esc(s.mode) + ', ' + time(s.updatedAt) + ')</span></span>';
+      }
+
+      function renderFindings(report) {
+        const box = $('sr-findings');
+        if (!report) { box.innerHTML = '<p class="sr-empty">No report yet.</p>'; return; }
+        if (!report.findings.length) { box.innerHTML = '<p class="sr-empty">✅ No spec errors or warnings.</p>'; return; }
+        box.innerHTML = report.findings.map(f =>
+          '<article class="finding sev-' + esc(f.severity) + '">' +
+            '<header><span class="sev">' + esc(f.severity) + '</span><span class="rule">' + esc(f.rule) + '</span>' +
+            '<span>' + esc(f.title) + '</span><span class="loc">' + esc(f.file) + ':' + esc(f.line) + '</span></header>' +
+            '<p>' + esc(f.message) + '</p>' +
+            '<p class="fix"><b>Fix:</b> ' + esc(f.fix) + ' <span class="sr-empty">(spec ' + esc(f.spec) + ')</span></p>' +
+            (f.snippet && f.snippet.length ? '<pre class="code">' + f.snippet.map(l =>
+              '<span class="' + (l.hit ? 'hit' : '') + '"><span class="ln">' + l.line + '</span>' + esc(l.text) + '</span>').join('') + '</pre>' : '') +
+          '</article>').join('');
+      }
+
+      function render(data) {
+        const s = data.state;
+        const r = s && s.report;
+        const badge = $('spec-badge');
+        badge.textContent = r ? (r.errors || '✓') : '–';
+        badge.className = 'badge' + (r ? (r.errors ? ' err' : ' ok') : '');
+        $('sr-errors').textContent = r ? r.errors : '–';
+        $('sr-warnings').textContent = r ? r.warnings : '–';
+        $('sr-commit').textContent = s ? (s.commit || '–') : '–';
+        renderStatus(data);
+        renderFindings(r);
+        $('sr-steps').innerHTML = s && s.steps.length
+          ? s.steps.map(st => '<li><time>' + time(st.time) + '</time><b>' + esc(st.stage) + '</b><span>' + esc(st.message) + '</span></li>').join('')
+          : '<li class="sr-empty">No run yet.</li>';
+        const log = $('sr-agent-log');
+        const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+        log.textContent = data.agentLog || 'No agent run yet.';
+        if (atBottom) log.scrollTop = log.scrollHeight;
+        $('sr-history').innerHTML = data.history.length ? data.history.map(h =>
+          '<tr><td>' + esc(new Date(h.finishedAt).toLocaleString()) + '</td><td>' + esc(h.commit) + '</td><td>' + esc(h.mode) +
+          '</td><td>' + esc(h.status) + '</td><td>' + esc(h.errorsBefore) + ' → ' + esc(h.errorsAfter) + '</td><td>' + esc(h.fixCommit || '') + '</td></tr>').join('')
+          : '<tr><td colspan="6" class="sr-empty">No runs yet.</td></tr>';
+        busy = data.running;
+        $('sr-run').disabled = busy;
+        $('sr-fix').disabled = busy;
+        $('sr-fix').textContent = busy ? 'Agent running…' : 'Fix with agent';
+        $('sr-note').textContent = 'Auto-push after a successful fix: ' + (data.autopush ? 'on' : 'off') + ' (git config spec-review.autopush).';
+      }
+
+      let timer = null;
+      async function refresh() {
+        clearTimeout(timer);
+        try {
+          const res = await fetch('/api/spec-review', { signal: AbortSignal.timeout(10000) });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          render(await res.json());
+        } catch (err) {
+          $('sr-status').innerHTML = '<span class="dot error"></span><span>Cannot reach the Spec Review server. Start it with <code>node scripts/dev-server.mjs</code> and open http://localhost:5173.</span>';
+        }
+        const visible = !panels['tab-spec'].hidden;
+        timer = setTimeout(refresh, busy ? 1500 : visible ? 5000 : 15000);
+      }
+
+      async function start(kind) {
+        $('sr-run').disabled = $('sr-fix').disabled = true;
+        try {
+          const res = await fetch('/api/spec-review/' + kind, { method: 'POST', signal: AbortSignal.timeout(10000) });
+          if (!res.ok) {
+            const body = await res.json().catch(() => null);
+            throw new Error(body && body.error ? body.error.message : 'HTTP ' + res.status);
+          }
+          busy = true;
+        } catch (err) {
+          $('sr-status').innerHTML = '<span class="dot error"></span><span>' + esc(err.message) + '</span>';
+        }
+        setTimeout(refresh, 600);
+      }
+      $('sr-run').addEventListener('click', () => start('run'));
+      $('sr-fix').addEventListener('click', () => start('fix'));
+
+      if (location.hash === '#spec-review') select(tabs[1]);
+      refresh();
     })();
   </script>
 </body>

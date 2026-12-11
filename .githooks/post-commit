@@ -1,0 +1,18 @@
+#!/bin/sh
+# Runs the Spec Review orchestrator in the background after every commit.
+# If spec errors are found, the Claude Code fix agent resolves them, the fix is committed,
+# and (when `git config spec-review.autopush true`) pushed. Watch it in the "Spec Review" tab.
+
+# The orchestrator's own fix commit must not trigger another run.
+[ -n "$SPEC_REVIEW_AUTOFIX" ] && exit 0
+# Skip during rebase / merge / cherry-pick sequences.
+gitdir=$(git rev-parse --git-dir)
+[ -d "$gitdir/rebase-merge" ] || [ -d "$gitdir/rebase-apply" ] && exit 0
+
+args="--fix"
+[ "$(git config --bool spec-review.autopush)" = "true" ] && args="$args --push"
+
+mkdir -p .spec-review
+nohup node scripts/spec-review/orchestrate.mjs $args > .spec-review/orchestrator.out 2>&1 < /dev/null &
+echo "Spec Review: checking this commit in the background ($args). Open the Spec Review tab: http://localhost:5173/#spec-review"
+exit 0

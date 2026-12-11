@@ -1,0 +1,226 @@
+#!/usr/bin/env node
+// Spec Review orchestrator: review → (errors?) → fix agent → re-review → commit → push.
+//
+//   node scripts/spec-review/orchestrate.mjs            review only, write the report
+//   node scripts/spec-review/orchestrate.mjs --fix      also let the Claude Code agent fix errors, then commit
+//   node scripts/spec-review/orchestrate.mjs --fix --push   ...and push the current branch
+//
+// Started automatically by .githooks/post-commit and by the "Spec Review" tab (scripts/dev-server.mjs).
+// Live state is written to .spec-review/state.json, which the tab displays.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { buildReport } from './spec-review.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const DIR = path.join(ROOT, '.spec-review');
+const STATE = path.join(DIR, 'state.json');
+const HISTORY = path.join(DIR, 'history.jsonl');
+const AGENT_LOG = path.join(DIR, 'agent.log');
+const LOCK = path.join(DIR, 'lock');
+
+const args = process.argv.slice(2);
+const FIX = args.includes('--fix');
+const PUSH = args.includes('--push');
+const MAX_ATTEMPTS = Number(args[args.indexOf('--max-attempts') + 1]) || 2;
+const CLAUDE_BIN = process.env.CLAUDE_BIN || 'claude';
+const AGENT_TIMEOUT_MS = 15 * 60_000;
+
+// Files the agent must never change.
+const PROTECTED = [/^error-handling-spec\.md$/, /^scripts\/spec-review\//, /^\.github\//, /^\.githooks\//, /^\.claude\//];
+
+fs.mkdirSync(DIR, { recursive: true });
+
+const state = {
+  runId: `run_${Date.now()}`,
+  mode: FIX ? (PUSH ? 'review + fix + push' : 'review + fix') : 'review only',
+  status: 'reviewing',
+  startedAt: new Date().toISOString(),
+  updatedAt: null,
+  commit: null,
+  branch: null,
+  attempts: 0,
+  steps: [],
+  report: null,
+  initialReport: null,
+  fixCommit: null,
+  error: null,
+};
+
+function save() {
+  state.updatedAt = new Date().toISOString();
+  fs.writeFileSync(STATE, JSON.stringify(state, null, 2));
+}
+
+function step(stage, message) {
+  state.steps.push({ time: new Date().toISOString(), stage, message });
+  console.log(`[spec-review] ${stage}: ${message}`);
+  save();
+}
+
+function git(...a) {
+  const r = spawnSync('git', a, { cwd: ROOT, encoding: 'utf8', env: { ...process.env, SPEC_REVIEW_AUTOFIX: '1' } });
+  if (r.status !== 0) throw new Error(`git ${a.join(' ')} failed: ${(r.stderr || r.stdout).trim()}`);
+  return r.stdout.trim();
+}
+
+function dirtyFiles() {
+  const out = git('status', '--porcelain', '--untracked-files=all');
+  return new Set(out.split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, '').split(' -> ').pop()));
+}
+
+function review(label) {
+  const report = buildReport(ROOT);
+  state.report = report;
+  step(label, `${report.errors} error(s), ${report.warnings} warning(s)`);
+  return report;
+}
+
+function agentPrompt(report) {
+  const slim = report.findings.map(({ rule, severity, file, line, message, spec, fix }) => ({ rule, severity, file, line, message, spec, fix }));
+  return `You are the Spec Review fix agent for this repository.
+
+The automated Specification Review found violations of error-handling-spec.md.
+Fix them in the source files so the review passes. Use .claude/skills/error-handling/SKILL.md and its templates/ as the reference implementation.
+
+Rules:
+- Fix the root cause the way the spec requires (AppError subclasses, parameterized SQL, next(err), timeouts, no secrets in logs, Claude calls only from the Node API, catalog codes only).
+- Do NOT add "spec-review-ignore" comments and do NOT delete code just to silence a rule.
+- Do NOT edit error-handling-spec.md, scripts/spec-review/, .github/, .githooks/ or .claude/.
+- Do NOT run git commands. The orchestrator commits for you.
+- Keep each change minimal and keep the existing behaviour of the code.
+- When done, run: node scripts/spec-review/spec-review.mjs  and keep fixing until it reports 0 errors (fix warnings too where you can).
+- Finish with a short summary listing each file you changed and what you changed.
+
+Findings (JSON):
+${JSON.stringify(slim, null, 2)}
+`;
+}
+
+function runAgent(prompt, attempt) {
+  return new Promise((resolve) => {
+    const log = fs.createWriteStream(AGENT_LOG, { flags: attempt === 1 ? 'w' : 'a' });
+    log.write(`\n===== Fix agent — attempt ${attempt} — ${new Date().toISOString()} =====\n`);
+    const child = spawn(
+      CLAUDE_BIN,
+      [
+        '-p',
+        '--permission-mode', 'acceptEdits',
+        '--allowedTools', 'Read,Edit,Write,Glob,Grep,Bash(node scripts/spec-review/spec-review.mjs:*)',
+        '--max-turns', '40',
+      ],
+      { cwd: ROOT, env: { ...process.env, SPEC_REVIEW_AUTOFIX: '1' }, windowsHide: true },
+    );
+    const timer = setTimeout(() => {
+      log.write('\n[orchestrator] agent timed out — stopping it\n');
+      child.kill();
+    }, AGENT_TIMEOUT_MS);
+    child.stdout.pipe(log, { end: false });
+    child.stderr.pipe(log, { end: false });
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      log.end(`\n[orchestrator] could not start "${CLAUDE_BIN}": ${err.message}\n`);
+      resolve({ ok: false, reason: `could not start Claude Code (${err.message})` });
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      log.end(`\n[orchestrator] agent exited with code ${code}\n`);
+      resolve({ ok: code === 0, reason: code === 0 ? '' : `agent exited with code ${code}` });
+    });
+    child.stdin.end(prompt);
+  });
+}
+
+function finish(status, message) {
+  state.status = status;
+  if (message) step(status, message);
+  save();
+  fs.appendFileSync(
+    HISTORY,
+    JSON.stringify({
+      runId: state.runId, commit: state.commit, branch: state.branch, mode: state.mode, status,
+      startedAt: state.startedAt, finishedAt: new Date().toISOString(), attempts: state.attempts,
+      errorsBefore: state.initialReport?.errors ?? null, errorsAfter: state.report?.errors ?? null,
+      fixCommit: state.fixCommit,
+    }) + '\n',
+  );
+  try { fs.unlinkSync(LOCK); } catch { /* lock already gone */ }
+}
+
+function push() {
+  step('pushing', `git push origin ${state.branch}`);
+  git('push', 'origin', state.branch);
+  step('pushed', `Pushed ${state.branch} to origin`);
+}
+
+async function main() {
+  // One run at a time.
+  try {
+    fs.writeFileSync(LOCK, String(process.pid), { flag: 'wx' });
+  } catch {
+    const pid = Number(fs.readFileSync(LOCK, 'utf8'));
+    let alive = false;
+    try { process.kill(pid, 0); alive = true; } catch { /* stale lock */ }
+    if (alive) {
+      console.log(`[spec-review] another run (pid ${pid}) is in progress — skipping`);
+      return;
+    }
+    fs.writeFileSync(LOCK, String(process.pid));
+  }
+
+  state.commit = git('rev-parse', '--short', 'HEAD');
+  state.branch = git('rev-parse', '--abbrev-ref', 'HEAD');
+  step('started', `${state.mode} on ${state.branch} @ ${state.commit}`);
+
+  let report = review('reviewed');
+  state.initialReport = { errors: report.errors, warnings: report.warnings };
+
+  if (report.errors === 0) {
+    if (PUSH) push();
+    return finish('passed', 'No spec errors.');
+  }
+  if (!FIX) return finish('failed', 'Spec errors found. Run with --fix (or press "Fix with agent") to resolve them.');
+
+  const before = dirtyFiles();
+  while (report.errors > 0 && state.attempts < MAX_ATTEMPTS) {
+    state.attempts++;
+    state.status = 'fixing';
+    step('fixing', `Calling Claude Code fix agent (attempt ${state.attempts}/${MAX_ATTEMPTS})`);
+    const result = await runAgent(agentPrompt(report), state.attempts);
+    if (!result.ok) step('agent', `Agent problem: ${result.reason}`);
+    report = review('re-reviewed');
+  }
+
+  const after = dirtyFiles();
+  const changed = [...after].filter((f) => !before.has(f));
+  const touchedProtected = changed.filter((f) => PROTECTED.some((re) => re.test(f)));
+  const skipped = [...after].filter((f) => before.has(f));
+
+  if (report.errors > 0) {
+    return finish('failed', `${report.errors} error(s) remain after ${state.attempts} attempt(s). Agent changes are left uncommitted for you to review. See the agent log.`);
+  }
+  if (touchedProtected.length) {
+    return finish('failed', `Agent changed protected files (${touchedProtected.join(', ')}). Nothing committed — review the working tree.`);
+  }
+  if (!changed.length) {
+    return finish('failed', 'Review passes but the agent changed no files that could be committed.');
+  }
+  if (skipped.length) step('note', `Not committing files that already had your own uncommitted changes: ${skipped.join(', ')}`);
+
+  state.status = 'committing';
+  git('add', '--', ...changed);
+  git('commit', '-m', `Fix spec review violations (auto)\n\nResolved ${state.initialReport.errors} error(s) found in ${state.commit}.\nFiles: ${changed.join(', ')}\n\nCo-Authored-By: Claude <noreply@anthropic.com>`);
+  state.fixCommit = git('rev-parse', '--short', 'HEAD');
+  step('committed', `${state.fixCommit} — ${changed.length} file(s): ${changed.join(', ')}`);
+
+  if (PUSH) push();
+  finish('resolved', `All spec errors resolved${PUSH ? ' and pushed' : ''}.`);
+}
+
+main().catch((err) => {
+  state.error = err.message;
+  finish('error', err.message);
+  process.exitCode = 1;
+});
