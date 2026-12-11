@@ -9,7 +9,9 @@
 gitdir=$(git rev-parse --git-dir)
 [ -d "$gitdir/rebase-merge" ] || [ -d "$gitdir/rebase-apply" ] && exit 0
 
+# git config spec-review.autofix false  → only review on commit; resolve errors from the tab.
 args="--fix"
+[ "$(git config --bool spec-review.autofix)" = "false" ] && args=""
 [ "$(git config --bool spec-review.autopush)" = "true" ] && args="$args --push"
 
 mkdir -p .spec-review

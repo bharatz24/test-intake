@@ -25,6 +25,15 @@ const args = process.argv.slice(2);
 const FIX = args.includes('--fix');
 const PUSH = args.includes('--push');
 const MAX_ATTEMPTS = Number(args[args.indexOf('--max-attempts') + 1]) || 2;
+// --target "EH001|13|demo/api/policies.js" → resolve only that one finding.
+export function parseTarget(value) {
+  if (!value) return null;
+  const m = /^(EH\d{3})\|(\d+)\|(.+)$/.exec(value);
+  if (!m || m[3].includes('..') || path.isAbsolute(m[3])) throw new Error(`Invalid --target "${value}"`);
+  return { rule: m[1], line: Number(m[2]), file: m[3] };
+}
+const TARGET = args.includes('--target') ? parseTarget(args[args.indexOf('--target') + 1]) : null;
+const sameSpot = (f, t) => f.rule === t.rule && f.file === t.file;
 const CLAUDE_BIN = process.env.CLAUDE_BIN || 'claude';
 const AGENT_TIMEOUT_MS = 15 * 60_000;
 
@@ -33,7 +42,8 @@ const PROTECTED = [/^error-handling-spec\.md$/, /^scripts\/spec-review\//, /^\.g
 
 const state = {
   runId: `run_${Date.now()}`,
-  mode: FIX ? (PUSH ? 'review + fix + push' : 'review + fix') : 'review only',
+  mode: (FIX ? (PUSH ? 'review + fix + push' : 'review + fix') : 'review only') + (TARGET ? ` (${TARGET.rule} only)` : ''),
+  target: TARGET,
   status: 'reviewing',
   startedAt: new Date().toISOString(),
   updatedAt: null,
@@ -90,12 +100,17 @@ function review(label) {
   return report;
 }
 
-function agentPrompt(report) {
-  const slim = report.findings.map(({ rule, severity, file, line, message, spec, fix }) => ({ rule, severity, file, line, message, spec, fix }));
+function agentPrompt(report, target) {
+  const pick = target ? report.findings.filter((f) => sameSpot(f, target)).sort((a, b) => Math.abs(a.line - target.line) - Math.abs(b.line - target.line)).slice(0, 1) : report.findings;
+  const slim = pick.map(({ rule, severity, file, line, message, spec, fix }) => ({ rule, severity, file, line, message, spec, fix }));
+  const scope = target
+    ? `Fix ONLY the single finding below. Do not change code for any other finding, even nearby ones.
+Done means: node scripts/spec-review/spec-review.mjs no longer reports this finding and reports no new errors.`
+    : 'Fix them in the source files so the review passes.';
   return `You are the Spec Review fix agent for this repository.
 
 The automated Specification Review found violations of error-handling-spec.md.
-Fix them in the source files so the review passes. Use .claude/skills/error-handling/SKILL.md and its templates/ as the reference implementation.
+${scope} Use .claude/skills/error-handling/SKILL.md and its templates/ as the reference implementation.
 
 Rules:
 - Fix the root cause the way the spec requires (AppError subclasses, parameterized SQL, next(err), timeouts, no secrets in logs, Claude calls only from the Node API, catalog codes only).
@@ -103,7 +118,7 @@ Rules:
 - Do NOT edit error-handling-spec.md, scripts/spec-review/, .github/, .githooks/ or .claude/.
 - Do NOT run git commands. The orchestrator commits for you.
 - Keep each change minimal and keep the existing behaviour of the code.
-- When done, run: node scripts/spec-review/spec-review.mjs  and keep fixing until it reports 0 errors (fix warnings too where you can).
+- When done, run: node scripts/spec-review/spec-review.mjs  and keep fixing until ${target ? 'this finding is gone' : 'it reports 0 errors (fix warnings too where you can)'}.
 - Finish with a short summary listing each file you changed and what you changed.
 
 Findings (JSON):
@@ -152,7 +167,7 @@ function finish(status, message) {
   fs.appendFileSync(
     HISTORY,
     JSON.stringify({
-      runId: state.runId, commit: state.commit, branch: state.branch, mode: state.mode, status,
+      runId: state.runId, commit: state.commit, branch: state.branch, mode: state.mode, status, target: state.target,
       startedAt: state.startedAt, finishedAt: new Date().toISOString(), attempts: state.attempts,
       errorsBefore: state.initialReport?.errors ?? null, errorsAfter: state.report?.errors ?? null,
       fixCommit: state.fixCommit,
@@ -189,18 +204,26 @@ async function main() {
   let report = review('reviewed');
   state.initialReport = { errors: report.errors, warnings: report.warnings };
 
-  if (report.errors === 0) {
+  // Single-finding mode: success = fewer findings of that rule in that file, and no new errors.
+  const targetCount = (r) => r.findings.filter((f) => sameSpot(f, TARGET)).length;
+  const initialTargetCount = TARGET ? targetCount(report) : 0;
+  const unresolved = (r) => (TARGET ? targetCount(r) >= initialTargetCount || r.errors > state.initialReport.errors : r.errors > 0);
+
+  if (TARGET && initialTargetCount === 0) {
+    return finish('passed', `${TARGET.rule} in ${TARGET.file} is no longer reported. Nothing to fix.`);
+  }
+  if (!TARGET && report.errors === 0) {
     if (PUSH) push();
     return finish('passed', 'No spec errors.');
   }
-  if (!FIX) return finish('failed', 'Spec errors found. Run with --fix (or press "Fix with agent") to resolve them.');
+  if (!FIX) return finish('failed', 'Spec errors found. Run with --fix (or press "Fix all with agent") to resolve them.');
 
   const before = dirtyFiles();
-  while (report.errors > 0 && state.attempts < MAX_ATTEMPTS) {
+  while (unresolved(report) && state.attempts < MAX_ATTEMPTS) {
     state.attempts++;
     state.status = 'fixing';
-    step('fixing', `Calling Claude Code fix agent (attempt ${state.attempts}/${MAX_ATTEMPTS})`);
-    const result = await runAgent(agentPrompt(report), state.attempts);
+    step('fixing', `Calling Claude Code fix agent${TARGET ? ` for ${TARGET.rule} at ${TARGET.file}:${TARGET.line}` : ''} (attempt ${state.attempts}/${MAX_ATTEMPTS})`);
+    const result = await runAgent(agentPrompt(report, TARGET), state.attempts);
     if (!result.ok) step('agent', `Agent problem: ${result.reason}`);
     report = review('re-reviewed');
   }
@@ -210,8 +233,9 @@ async function main() {
   const touchedProtected = changed.filter((f) => PROTECTED.some((re) => re.test(f)));
   const skipped = [...after].filter((f) => before.has(f));
 
-  if (report.errors > 0) {
-    return finish('failed', `${report.errors} error(s) remain after ${state.attempts} attempt(s). Agent changes are left uncommitted for you to review. See the agent log.`);
+  if (unresolved(report)) {
+    const what = TARGET ? `${TARGET.rule} in ${TARGET.file} is still reported (or new errors appeared)` : `${report.errors} error(s) remain`;
+    return finish('failed', `${what} after ${state.attempts} attempt(s). Agent changes are left uncommitted for you to review. See the agent log.`);
   }
   if (touchedProtected.length) {
     return finish('failed', `Agent changed protected files (${touchedProtected.join(', ')}). Nothing committed — review the working tree.`);
@@ -223,12 +247,18 @@ async function main() {
 
   state.status = 'committing';
   git('add', '--', ...changed);
-  git('commit', '-m', `Fix spec review violations (auto)\n\nResolved ${state.initialReport.errors} error(s) found in ${state.commit}.\nFiles: ${changed.join(', ')}\n\nCo-Authored-By: Claude <noreply@anthropic.com>`);
+  const subject = TARGET
+    ? `Fix spec review ${TARGET.rule} in ${TARGET.file} (auto)`
+    : 'Fix spec review violations (auto)';
+  const body = TARGET
+    ? `Resolved ${TARGET.rule} at ${TARGET.file}:${TARGET.line} found in ${state.commit}.`
+    : `Resolved ${state.initialReport.errors} error(s) found in ${state.commit}.`;
+  git('commit', '-m', `${subject}\n\n${body}\nFiles: ${changed.join(', ')}\n\nCo-Authored-By: Claude <noreply@anthropic.com>`);
   state.fixCommit = git('rev-parse', '--short', 'HEAD');
   step('committed', `${state.fixCommit} — ${changed.length} file(s): ${changed.join(', ')}`);
 
   if (PUSH) push();
-  finish('resolved', `All spec errors resolved${PUSH ? ' and pushed' : ''}.`);
+  finish('resolved', `${TARGET ? `${TARGET.rule} in ${TARGET.file} resolved` : 'All spec errors resolved'}${PUSH ? ' and pushed' : ''}.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

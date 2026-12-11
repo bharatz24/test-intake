@@ -6,6 +6,7 @@
 // GET  /api/spec-review           live state, agent log and run history
 // POST /api/spec-review/run       run the review now (no changes)
 // POST /api/spec-review/fix       run the review and let the fix agent resolve errors, commit (and push if enabled)
+//                                 optional JSON body { rule, file, line } → resolve only that one error
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -41,14 +42,25 @@ function running() {
   }
 }
 
-function startOrchestrator(fix) {
+function startOrchestrator(fix, target) {
   const a = ['scripts/spec-review/orchestrate.mjs'];
   if (fix) a.push('--fix');
+  if (target) a.push('--target', `${target.rule}|${target.line}|${target.file}`);
   if (fix && autopushEnabled()) a.push('--push');
   fs.mkdirSync(DIR, { recursive: true });
   const out = fs.openSync(path.join(DIR, 'orchestrator.out'), 'w');
   const child = spawn(process.execPath, a, { cwd: ROOT, detached: true, stdio: ['ignore', out, out], windowsHide: true });
   child.unref();
+}
+
+// Validates { rule, file, line } from the browser before it becomes an orchestrator argument.
+function parseTargetBody(raw) {
+  if (!raw.trim()) return null;
+  let t;
+  try { t = JSON.parse(raw); } catch { return { invalid: true }; }
+  const ok = t && /^EH\d{3}$/.test(t.rule) && Number.isInteger(t.line) && t.line > 0 &&
+    typeof t.file === 'string' && t.file.length < 300 && /^[\w./-]+$/.test(t.file) && !t.file.includes('..') && !t.file.startsWith('/');
+  return ok ? { rule: t.rule, line: t.line, file: t.file } : { invalid: true };
 }
 
 function send(res, status, body, type = 'application/json') {
@@ -79,9 +91,18 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && (url.pathname === '/api/spec-review/run' || url.pathname === '/api/spec-review/fix')) {
     // Only this page may trigger runs (blocks other websites from POSTing to localhost).
     if (!ALLOWED_ORIGINS.has(req.headers.origin)) return send(res, 403, { error: { code: 'FORBIDDEN', message: 'Not allowed.' } });
-    if (running()) return send(res, 409, { error: { code: 'CONFLICT', message: 'A Spec Review run is already in progress.' } });
-    startOrchestrator(url.pathname.endsWith('/fix'));
-    return send(res, 202, { started: true });
+    let raw = '';
+    req.on('data', (c) => { raw += c; if (raw.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      const target = url.pathname.endsWith('/fix') ? parseTargetBody(raw) : null;
+      if (target && target.invalid) {
+        return send(res, 400, { error: { code: 'VALIDATION_FAILED', message: 'Invalid error to resolve.', details: [{ field: 'target', issue: 'Expected { rule, file, line }.' }] } });
+      }
+      if (running()) return send(res, 409, { error: { code: 'CONFLICT', message: 'A Spec Review run is already in progress.' } });
+      startOrchestrator(url.pathname.endsWith('/fix'), target);
+      send(res, 202, { started: true, target });
+    });
+    return;
   }
 
   send(res, 404, { error: { code: 'NOT_FOUND', message: 'Not found.' } });

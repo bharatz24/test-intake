@@ -214,6 +214,7 @@
     .badge.err { background: var(--error); color: #fff; }
     .badge.ok { background: var(--success); color: #fff; }
     [role="tabpanel"][hidden] { display: none; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
     /* ---------- Spec Review panel ---------- */
     .sr-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
@@ -232,6 +233,35 @@
     .sr-count b { display: block; font-size: 1.5rem; }
     .sr-count span { color: var(--muted); font-size: .85rem; }
     .sr-section { margin: 22px 0 10px; font-size: 1.05rem; }
+    .sr-log-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 22px 0 10px; }
+    .sr-log-head .sr-section { margin: 0; }
+    .btn-link { border: 0; background: none; color: var(--accent); font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; padding: 4px 6px; }
+    .btn-link:hover { text-decoration: underline; }
+    .sr-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+    .sr-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    .sr-table th { text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: #f7f8fc; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+    .sr-table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    .sr-row { cursor: pointer; }
+    .sr-row:hover { background: #f7f8fc; }
+    .sr-row.open { background: #f3f3ff; }
+    .sr-row.sev-error td:first-child { box-shadow: inset 4px 0 0 var(--error); }
+    .sr-row.sev-warning td:first-child { box-shadow: inset 4px 0 0 #d98a1a; }
+    .sr-toggle { border: 0; background: none; cursor: pointer; width: 28px; height: 28px; border-radius: 6px; font-size: .8rem; color: var(--muted); transition: transform .15s; }
+    .sr-toggle[aria-expanded="true"] { transform: rotate(90deg); color: var(--accent); }
+    .sr-toggle:focus-visible, .btn-mini:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+    .sr-table .sev { font-size: .7rem; font-weight: 700; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: #fde8e8; color: var(--error); white-space: nowrap; }
+    .sr-row.sev-warning .sev { background: #fdf1dc; color: #a2620a; }
+    .sr-table .rule { font-weight: 700; white-space: nowrap; }
+    .sr-table .loc { font-family: ui-monospace, Consolas, monospace; font-size: .8rem; color: var(--muted); white-space: nowrap; }
+    .btn-mini { border: 1px solid var(--accent); background: #fff; color: var(--accent); font: inherit; font-size: .8rem; font-weight: 600; padding: 5px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+    .btn-mini:hover:not([disabled]) { background: var(--accent); color: #fff; }
+    .btn-mini[disabled] { opacity: .5; cursor: not-allowed; }
+    .btn-mini.busy { background: var(--accent); color: #fff; opacity: 1; animation: pulse 1s infinite alternate; }
+    .sr-detail > td { background: #fbfbfe; padding: 14px 16px 16px 48px; }
+    .sr-detail dl { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin: 0; }
+    .sr-detail dt { color: var(--muted); font-weight: 600; font-size: .82rem; }
+    .sr-detail dd { margin: 0; }
+    .sr-detail .fix { color: var(--success); }
     .finding { border: 1px solid var(--line); border-left: 4px solid var(--error); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
     .finding.sev-warning { border-left-color: #d98a1a; }
     .finding header { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-bottom: 6px; }
@@ -266,6 +296,8 @@
       .success dl { grid-template-columns: 1fr; }
       .success dd { margin-bottom: 6px; }
       .sr-counts { grid-template-columns: 1fr; }
+      .sr-detail > td { padding-left: 14px; }
+      .sr-detail dl { grid-template-columns: 1fr; }
       .steps li { grid-template-columns: 1fr; gap: 0; }
     }
   </style>
@@ -376,7 +408,7 @@
         </div>
         <div class="sr-actions">
           <button type="button" class="btn btn-ghost" id="sr-run">Run review</button>
-          <button type="button" class="btn btn-primary" id="sr-fix">Fix with agent</button>
+          <button type="button" class="btn btn-primary" id="sr-fix">Fix all with agent</button>
         </div>
       </div>
 
@@ -390,7 +422,10 @@
         <div class="sr-count"><b id="sr-commit">–</b><span>Commit reviewed</span></div>
       </div>
 
-      <h3 class="sr-section">Error log</h3>
+      <div class="sr-log-head">
+        <h3 class="sr-section">Error log</h3>
+        <div><button type="button" class="btn-link" id="sr-expand">Expand all</button><button type="button" class="btn-link" id="sr-collapse">Collapse all</button></div>
+      </div>
       <div id="sr-findings"><p class="sr-empty">No report yet.</p></div>
 
       <h3 class="sr-section">Orchestrator steps</h3>
@@ -577,20 +612,77 @@
           ' <span class="sr-empty">(' + esc(s.mode) + ', ' + time(s.updatedAt) + ')</span></span>';
       }
 
-      function renderFindings(report) {
+      const expanded = new Set();          // keys of rows the user opened (kept across refreshes)
+      let lastFindingsKey = '';
+      let currentFindings = [];
+      const keyOf = f => f.rule + '|' + f.line + '|' + f.file;
+
+      function renderFindings(data) {
+        const s = data.state;
+        const report = s && s.report;
         const box = $('sr-findings');
+        const target = data.running && s && s.target ? s.target : null;
+        const signature = JSON.stringify([report && report.findings, data.running, target, [...expanded]]);
+        if (signature === lastFindingsKey) return;   // nothing changed: keep DOM (and focus) as is
+        lastFindingsKey = signature;
+        currentFindings = report ? report.findings : [];
+
         if (!report) { box.innerHTML = '<p class="sr-empty">No report yet.</p>'; return; }
         if (!report.findings.length) { box.innerHTML = '<p class="sr-empty">✅ No spec errors or warnings.</p>'; return; }
-        box.innerHTML = report.findings.map(f =>
-          '<article class="finding sev-' + esc(f.severity) + '">' +
-            '<header><span class="sev">' + esc(f.severity) + '</span><span class="rule">' + esc(f.rule) + '</span>' +
-            '<span>' + esc(f.title) + '</span><span class="loc">' + esc(f.file) + ':' + esc(f.line) + '</span></header>' +
-            '<p>' + esc(f.message) + '</p>' +
-            '<p class="fix"><b>Fix:</b> ' + esc(f.fix) + ' <span class="sr-empty">(spec ' + esc(f.spec) + ')</span></p>' +
-            (f.snippet && f.snippet.length ? '<pre class="code">' + f.snippet.map(l =>
-              '<span class="' + (l.hit ? 'hit' : '') + '"><span class="ln">' + l.line + '</span>' + esc(l.text) + '</span>').join('') + '</pre>' : '') +
-          '</article>').join('');
+
+        const rows = report.findings.map((f, i) => {
+          const key = keyOf(f);
+          const open = expanded.has(key);
+          const resolving = target && target.rule === f.rule && target.file === f.file;
+          const btn = resolving
+            ? '<button type="button" class="btn-mini busy" disabled>Resolving…</button>'
+            : '<button type="button" class="btn-mini" data-resolve="' + i + '"' + (data.running ? ' disabled' : '') +
+              ' aria-label="Resolve ' + esc(f.rule) + ' in ' + esc(f.file) + ' line ' + esc(f.line) + ' with the agent">Resolve</button>';
+          const snippet = f.snippet && f.snippet.length ? '<pre class="code">' + f.snippet.map(l =>
+            '<span class="' + (l.hit ? 'hit' : '') + '"><span class="ln">' + l.line + '</span>' + esc(l.text) + '</span>').join('') + '</pre>' : '';
+          return '<tr class="sr-row sev-' + esc(f.severity) + (open ? ' open' : '') + '" data-toggle="' + i + '">' +
+              '<td><button type="button" class="sr-toggle" aria-expanded="' + open + '" aria-controls="sr-d-' + i + '" aria-label="Show details">▶</button></td>' +
+              '<td><span class="sev">' + esc(f.severity) + '</span></td>' +
+              '<td class="rule">' + esc(f.rule) + '</td>' +
+              '<td>' + esc(f.title) + '</td>' +
+              '<td class="loc">' + esc(f.file) + ':' + esc(f.line) + '</td>' +
+              '<td>' + btn + '</td>' +
+            '</tr>' +
+            '<tr class="sr-detail" id="sr-d-' + i + '"' + (open ? '' : ' hidden') + '><td colspan="6"><dl>' +
+              '<dt>Problem</dt><dd>' + esc(f.message) + '</dd>' +
+              '<dt>Fix</dt><dd class="fix">' + esc(f.fix) + '</dd>' +
+              '<dt>Spec</dt><dd>error-handling-spec.md ' + esc(f.spec) + '</dd>' +
+              '<dt>Location</dt><dd class="loc">' + esc(f.file) + ', line ' + esc(f.line) + '</dd>' +
+            '</dl>' + snippet + '</td></tr>';
+        }).join('');
+
+        box.innerHTML = '<div class="sr-table-wrap"><table class="sr-table">' +
+          '<thead><tr><th><span class="visually-hidden">Details</span></th><th>Severity</th><th>Rule</th><th>Problem</th><th>Location</th><th>Action</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody></table></div>';
       }
+
+      $('sr-findings').addEventListener('click', e => {
+        const resolveBtn = e.target.closest('[data-resolve]');
+        if (resolveBtn) {
+          e.stopPropagation();
+          const f = currentFindings[Number(resolveBtn.dataset.resolve)];
+          if (f) start('fix', { rule: f.rule, file: f.file, line: f.line });
+          return;
+        }
+        const row = e.target.closest('[data-toggle]');
+        if (!row) return;
+        const f = currentFindings[Number(row.dataset.toggle)];
+        if (!f) return;
+        const key = keyOf(f);
+        expanded.has(key) ? expanded.delete(key) : expanded.add(key);
+        const open = expanded.has(key);
+        row.classList.toggle('open', open);
+        row.querySelector('.sr-toggle').setAttribute('aria-expanded', String(open));
+        document.getElementById('sr-d-' + row.dataset.toggle).hidden = !open;
+        lastFindingsKey = JSON.stringify([currentFindings, busy, null, [...expanded]]); // keep in sync without a rebuild
+      });
+      $('sr-expand').addEventListener('click', () => { currentFindings.forEach(f => expanded.add(keyOf(f))); lastFindingsKey = ''; refresh(); });
+      $('sr-collapse').addEventListener('click', () => { expanded.clear(); lastFindingsKey = ''; refresh(); });
 
       function render(data) {
         const s = data.state;
@@ -602,7 +694,7 @@
         $('sr-warnings').textContent = r ? r.warnings : '–';
         $('sr-commit').textContent = s ? (s.commit || '–') : '–';
         renderStatus(data);
-        renderFindings(r);
+        renderFindings(data);
         $('sr-steps').innerHTML = s && s.steps.length
           ? s.steps.map(st => '<li><time>' + time(st.time) + '</time><b>' + esc(st.stage) + '</b><span>' + esc(st.message) + '</span></li>').join('')
           : '<li class="sr-empty">No run yet.</li>';
@@ -617,7 +709,7 @@
         busy = data.running;
         $('sr-run').disabled = busy;
         $('sr-fix').disabled = busy;
-        $('sr-fix').textContent = busy ? 'Agent running…' : 'Fix with agent';
+        $('sr-fix').textContent = busy ? 'Agent running…' : 'Fix all with agent';
         $('sr-note').textContent = 'Auto-push after a successful fix: ' + (data.autopush ? 'on' : 'off') + ' (git config spec-review.autopush).';
       }
 
@@ -635,10 +727,15 @@
         timer = setTimeout(refresh, busy ? 1500 : visible ? 5000 : 15000);
       }
 
-      async function start(kind) {
+      async function start(kind, target) {
         $('sr-run').disabled = $('sr-fix').disabled = true;
         try {
-          const res = await fetch('/api/spec-review/' + kind, { method: 'POST', signal: AbortSignal.timeout(10000) });
+          const res = await fetch('/api/spec-review/' + kind, {
+            method: 'POST',
+            headers: target ? { 'Content-Type': 'application/json' } : undefined,
+            body: target ? JSON.stringify(target) : undefined,
+            signal: AbortSignal.timeout(10000),
+          });
           if (!res.ok) {
             const body = await res.json().catch(() => null);
             throw new Error(body && body.error ? body.error.message : 'HTTP ' + res.status);
@@ -647,6 +744,7 @@
         } catch (err) {
           $('sr-status').innerHTML = '<span class="dot error"></span><span>' + esc(err.message) + '</span>';
         }
+        lastFindingsKey = '';
         setTimeout(refresh, 600);
       }
       $('sr-run').addEventListener('click', () => start('run'));
