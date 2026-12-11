@@ -1,45 +1,69 @@
-// DEMO ONLY — saves the "User details" form. Deliberately breaks error-handling-spec.md
-// so the Spec Review tab can show the errors and the orchestration agent can resolve them.
+// DEMO — saves the "User details" form. Follows error-handling-spec.md (AppError subclasses,
+// parameterized SQL, next(err) to the central error handler, no secrets in logs, Claude only from the API).
 const express = require('express');
-const { pool } = require('../db');
+const { pool, mapPgError } = require('../db');
 const logger = require('../logger');
-const { NotFoundError } = require('../errors');
+const alert = require('../alert');
+const { createMessage } = require('../claude');
+const { asyncHandler } = require('../error-handler');
+const { NotFoundError, ValidationError } = require('../errors');
 
 const router = express.Router();
 
 // Save user details
-router.post('/users', async (req, res) => {
-  // EH008: logs the password and the whole request body
-  logger.info({ body: req.body, password: req.body.password }, 'saving user details');
+router.post('/users', asyncHandler(async (req, res) => {
+  // Log IDs and field names only — never the body or credentials (spec §1.6).
+  const fields = Object.keys(req.body || {});
+  logger.info({ requestId: req.id, fields }, 'saving user details');
 
   if (!req.body.email) {
-    throw new Error('Email is required'); // EH009: bare Error instead of ValidationError
+    throw new ValidationError([{ field: 'email', issue: 'Email is required.' }]);
   }
 
   try {
-    // EH005: SQL built with string concatenation
     await pool.query(
-      "INSERT INTO users (first_name, last_name, email) VALUES ('" + req.body.firstName + "', '" + req.body.lastName + "', '" + req.body.email + "')"
+      'INSERT INTO users (first_name, last_name, email) VALUES ($1, $2, $3)',
+      [req.body.firstName, req.body.lastName, req.body.email],
     );
-    res.status(201).json({ ok: true });
   } catch (err) {
-    if (err.code === '23505') {
-      // Postgres unique_violation maps to the catalog code CONFLICT (spec §3 / §5)
-      return res.status(409).json({ error: { code: 'CONFLICT', message: 'This record already exists.' } });
-    }
-    // EH004: sends the raw error and stack trace to the user
-    res.status(500).json({ message: err.message, stack: err.stack });
+    logger.error({ requestId: req.id, code: err.code, constraint: err.constraint }, 'insert user details failed');
+    // mapPgError turns 23505 unique_violation into CONFLICT 409 (spec §5); the central handler responds.
+    throw mapPgError(err);
   }
-});
+  res.status(201).json({ ok: true });
+}));
+
+// Suggest a short bio — Claude is called only from the Node API (spec §6.1).
+router.post('/users/bio', asyncHandler(async (req, res) => {
+  const { firstName } = req.body || {};
+  if (typeof firstName !== 'string' || !firstName.trim()) {
+    throw new ValidationError([{ field: 'firstName', issue: 'firstName is required.' }]);
+  }
+
+  const log = logger.child({ requestId: req.id });
+  const message = await createMessage(
+    {
+      model: 'claude-sonnet-5-5',
+      max_tokens: 200,
+      messages: [{ role: 'user', content: `Write a one-line bio for ${firstName}` }],
+    },
+    { log, alert },
+  );
+
+  res.json({
+    bio: message.content.filter((b) => b.type === 'text').map((b) => b.text).join(''),
+    incomplete: Boolean(message.incomplete),
+  });
+}));
 
 // Get user details
-router.get('/users/:id', async (req, res) => {
+router.get('/users/:id', asyncHandler(async (req, res) => {
   const result = await pool.query('SELECT * FROM users WHERE id = $1', [req.params.id]);
   if (!result.rows.length) {
     throw new NotFoundError('User');
   }
   res.json(result.rows[0]);
-});
+}));
 
 // Delete user details
 router.delete('/users/:id', async (req, res, next) => {

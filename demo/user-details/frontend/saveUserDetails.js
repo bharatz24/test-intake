@@ -1,23 +1,16 @@
-// DEMO ONLY — browser code for the "User details" form. Deliberately breaks error-handling-spec.md.
-import Anthropic from '@anthropic-ai/sdk'; // EH006: Claude API used directly in the browser
+// DEMO — browser code for the "User details" form. Uses the shared apiClient (timeout, requestId,
+// error envelope); Claude is never called from the browser (spec §6.1, §7.1).
+import { apiRequest } from '../../apiClient';
 
 export async function saveUserDetails(details) {
-  // EH007: no timeout — the form can hang forever if the API is slow
-  const res = await fetch('/api/users', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(details),
-  });
-  return res.json();
+  return apiRequest('/api/users', { method: 'POST', body: details });
 }
 
-// "Suggest a short bio" button
+// "Suggest a short bio" button — goes through the Node API (demo/user-details/api.js).
 export async function suggestBio(details) {
-  const client = new Anthropic({ dangerouslyAllowBrowser: true });
-  const msg = await client.messages.create({
-    model: 'claude-sonnet-5-5',
-    max_tokens: 200,
-    messages: [{ role: 'user', content: `Write a one-line bio for ${details.firstName}` }],
+  const { bio } = await apiRequest('/api/users/bio', {
+    method: 'POST',
+    body: { firstName: details.firstName },
   });
-  return msg.content[0].text;
+  return bio;
 }

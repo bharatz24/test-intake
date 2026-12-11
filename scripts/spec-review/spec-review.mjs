@@ -13,7 +13,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCAN_EXTENSIONS = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.html']);
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next', 'out', 'fixtures']);
+// .spec-review holds run state and the last-commit snapshot; it is never your source code.
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next', 'out', 'fixtures', '.spec-review']);
 const SPEC_FILE = 'error-handling-spec.md';
 const SKILLS_DIR = path.join('.claude', 'skills');
 const SELF = path.resolve(fileURLToPath(import.meta.url));
@@ -74,7 +75,9 @@ function isBrowserFile(rel) {
 function walk(dir, root, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name) && path.resolve(dir, entry.name) !== SELF_DIR) walk(path.join(dir, entry.name), root, out);
+      const full = path.resolve(dir, entry.name);
+      // Skip the reviewer itself (its tests hold example violations), also inside a snapshot of the repo.
+      if (!SKIP_DIRS.has(entry.name) && full !== SELF_DIR && toPosix(path.relative(root, full)) !== 'scripts/spec-review') walk(path.join(dir, entry.name), root, out);
     } else if (SCAN_EXTENSIONS.has(path.extname(entry.name))) {
       out.push(path.relative(root, path.join(dir, entry.name)));
     }

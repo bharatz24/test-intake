@@ -120,3 +120,8 @@ test('orchestrator parses git status -z without losing characters', async () => 
   const files = parsePorcelainZ(' M demo/api/policies.js\0?? demo/api/new.js\0R  b.js\0a.js\0M  index.html\0');
   assert.deepEqual([...files], ['demo/api/policies.js', 'demo/api/new.js', 'b.js', 'index.html']);
 });
+
+test('the review ignores the .spec-review folder (run state and last-commit snapshot)', () => {
+  const findings = review(ROOT);
+  assert.ok(findings.every((f) => !f.file.startsWith('.spec-review/')));
+});

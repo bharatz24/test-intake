@@ -228,10 +228,6 @@
     .dot.failed, .dot.error { background: var(--error); }
     .dot.running { background: var(--accent); animation: pulse 1s infinite alternate; }
     @keyframes pulse { to { opacity: .3; } }
-    .sr-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
-    .sr-count { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
-    .sr-count b { display: block; font-size: 1.5rem; }
-    .sr-count span { color: var(--muted); font-size: .85rem; }
     .sr-section { margin: 22px 0 10px; font-size: 1.05rem; }
     .sr-log-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 22px 0 10px; }
     .sr-log-head .sr-section { margin: 0; }
@@ -239,8 +235,8 @@
     .btn-link:hover { text-decoration: underline; }
     .sr-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
     .sr-table { width: 100%; min-width: 600px; border-collapse: collapse; font-size: .88rem; table-layout: fixed; }
-    .sr-table col.c-toggle { width: 40px; } .sr-table col.c-sev { width: 84px; } .sr-table col.c-rule { width: 70px; }
-    .sr-table col.c-loc { width: 30%; } .sr-table col.c-act { width: 104px; }
+    .sr-table col.c-toggle { width: 40px; } .sr-table col.c-rule { width: 96px; }
+    .sr-table col.c-loc { width: 28%; } .sr-table col.c-act { width: 104px; }
     .sr-table .loc { overflow: hidden; text-overflow: ellipsis; }
     .sr-detail dd { overflow-wrap: anywhere; }
     .sr-detail pre.code { max-width: 100%; }
@@ -291,6 +287,56 @@
     .history th, .history td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
     .sr-empty { color: var(--muted); }
     .sr-note { font-size: .82rem; color: var(--muted); margin-top: 18px; }
+
+    /* ---------- Disk vs last commit vs GitHub ---------- */
+    .sr-source { display: inline-flex; padding: 3px; border-radius: 999px; background: #eceef7; gap: 2px; }
+    .sr-source button { border: 0; background: none; font: inherit; font-size: .82rem; font-weight: 600; color: var(--muted); padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+    .sr-source button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(20,20,60,.12); }
+    .sr-source button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+
+    /* ---------- Simplified Spec Review layout ---------- */
+    .sr-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; padding: 18px 20px; border-radius: 16px; margin-bottom: 22px; background: #f1f2f9; }
+    .sr-summary.bad { background: #fdecec; }
+    .sr-summary.warn { background: #fdf4e3; }
+    .sr-summary.good { background: #e9f8f0; }
+    .sr-sum-icon { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 1.35rem; font-weight: 800; color: #fff; background: var(--muted); flex: none; }
+    .sr-summary.bad .sr-sum-icon { background: var(--error); }
+    .sr-summary.warn .sr-sum-icon { background: #d98a1a; }
+    .sr-summary.good .sr-sum-icon { background: var(--success); }
+    .sr-sum-text { flex: 1 1 220px; min-width: 0; }
+    .sr-sum-title { margin: 0; font-size: 1.2rem; font-weight: 800; }
+    .sr-sum-sub { margin: 2px 0 0; font-size: .85rem; color: var(--muted); }
+    .sr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .sr-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: .8rem; font-weight: 600; background: #fff; color: var(--ink); border: 1px solid var(--line); text-decoration: none; cursor: default; }
+    a.sr-chip, button.sr-chip { cursor: pointer; font: inherit; font-size: .8rem; font-weight: 600; }
+    a.sr-chip:hover, button.sr-chip:hover { border-color: var(--accent); }
+    .sr-chip.bad { color: #9b1f1f; border-color: #f3c1c1; }
+    .sr-chip.good { color: #146b43; border-color: #bfe8d3; }
+    .sr-chip.warn { color: #7a4a08; border-color: #f0d6a6; }
+    .sr-viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .sr-hint { font-size: .82rem; color: var(--muted); margin: 0 0 10px; }
+    .sr-allclear { text-align: center; padding: 34px 16px; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); }
+    .sr-allclear b { display: block; font-size: 1.05rem; color: var(--success); margin-bottom: 4px; }
+    .sr-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 8px; background: var(--error); vertical-align: middle; }
+    .sev-warning .sr-dot { background: #d98a1a; }
+    .sr-file { display: block; font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
+    .sr-dir { display: block; font-size: .72rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sr-more { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 14px; }
+    .sr-more > summary { cursor: pointer; font-weight: 700; color: var(--muted); list-style: none; display: inline-flex; align-items: center; gap: 8px; }
+    .sr-more > summary::-webkit-details-marker { display: none; }
+    .sr-more > summary::before { content: '▸'; transition: transform .15s; }
+    .sr-more[open] > summary::before { transform: rotate(90deg); }
+    .sr-more > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+    .sr-more .sr-status { margin: 14px 0 0; }
+
+    .sr-fixed { display: inline-block; font-size: .78rem; font-weight: 700; color: #146b43; background: #e2f6ec; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+    .sr-publish { display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; padding: 14px 16px; margin-bottom: 14px; border-radius: 12px; background: #e9f8f0; border: 1px solid #bfe8d3; }
+    .sr-publish.on { display: flex; }
+    .sr-publish p { margin: 0; font-size: .9rem; color: #146b43; }
+    .sr-publish p b { display: block; font-size: 1rem; }
+    .sr-publish .btn { padding: 10px 16px; font-size: .9rem; }
+    .sr-publish.err { background: #fdecec; border-color: #f3c1c1; }
+    .sr-publish.err p { color: #9b1f1f; }
 
     /* ---------- Processing splash (stopwatch) ---------- */
     .sr-progress {
@@ -410,7 +456,6 @@
       .actions .btn { flex: 1; text-align: center; }
       .success dl { grid-template-columns: 1fr; }
       .success dd { margin-bottom: 6px; }
-      .sr-counts { grid-template-columns: 1fr; }
       .sr-progress { grid-template-columns: auto 1fr; }
       .sr-timer { grid-column: 1 / -1; text-align: left; font-size: 1.5rem; }
       .sr-timer small { text-align: left; }
@@ -523,7 +568,7 @@
       <div class="sr-head">
         <div>
           <h2>Spec Review</h2>
-          <p class="sub" style="margin:0">Error log for <code>error-handling-spec.md</code>. Runs after every commit.</p>
+          <p class="sub" style="margin:0">Checks your code against <code>error-handling-spec.md</code>.</p>
         </div>
         <div class="sr-actions">
           <button type="button" class="btn btn-ghost" id="sr-run">Run review</button>
@@ -555,35 +600,40 @@
         <div class="sr-bar" aria-hidden="true"></div>
       </div>
 
-      <div class="sr-status" id="sr-status" role="status" aria-live="polite">
-        <span class="dot"></span><span>Loading…</span>
+      <div class="sr-summary" id="sr-summary" role="status" aria-live="polite">
+        <span class="sr-sum-icon" aria-hidden="true">…</span>
+        <div class="sr-sum-text"><p class="sr-sum-title">Loading…</p><p class="sr-sum-sub"></p></div>
+        <div class="sr-chips"></div>
       </div>
 
-      <div class="sr-counts">
-        <div class="sr-count"><b id="sr-errors">–</b><span>Errors</span></div>
-        <div class="sr-count"><b id="sr-warnings">–</b><span>Warnings</span></div>
-        <div class="sr-count"><b id="sr-commit">–</b><span>Commit reviewed</span></div>
+      <div class="sr-viewbar">
+        <div class="sr-source" role="group" aria-label="Which code to show">
+          <button type="button" id="src-disk" aria-pressed="true">On disk</button>
+          <button type="button" id="src-head" aria-pressed="false">Last commit · GitHub</button>
+        </div>
+        <button type="button" class="btn-link" id="sr-expand">Expand all</button>
       </div>
-
-      <div class="sr-log-head">
-        <h3 class="sr-section">Error log</h3>
-        <div><button type="button" class="btn-link" id="sr-expand">Expand all</button><button type="button" class="btn-link" id="sr-collapse">Collapse all</button></div>
+      <p class="sr-hint" id="sr-hint"></p>
+      <div class="sr-publish" id="sr-publish" role="status" aria-live="polite">
+        <p id="sr-publish-text"><b>All errors are fixed on disk</b>GitHub still shows the old commit. Commit and push the fixed files to update it.</p>
+        <button type="button" class="btn btn-primary" id="sr-publish-btn">Commit &amp; push fixes</button>
       </div>
       <div id="sr-findings"><p class="sr-empty">No report yet.</p></div>
 
-      <h3 class="sr-section">Orchestrator steps</h3>
-      <ol class="steps" id="sr-steps"><li class="sr-empty">No run yet.</li></ol>
-
-      <h3 class="sr-section">Fix agent log</h3>
-      <pre class="log" id="sr-agent-log">No agent run yet.</pre>
-
-      <h3 class="sr-section">Run history</h3>
-      <div style="overflow-x:auto"><table class="history">
-        <thead><tr><th>Finished</th><th>Commit</th><th>Mode</th><th>Status</th><th>Errors before → after</th><th>Fix commit</th></tr></thead>
-        <tbody id="sr-history"><tr><td colspan="6" class="sr-empty">No runs yet.</td></tr></tbody>
-      </table></div>
-
-      <p class="sr-note" id="sr-note"></p>
+      <details class="sr-more" id="sr-more">
+        <summary>Run details</summary>
+        <div class="sr-status" id="sr-status"><span class="dot"></span><span>No run yet.</span></div>
+        <h3 class="sr-section">Steps</h3>
+        <ol class="steps" id="sr-steps"><li class="sr-empty">No run yet.</li></ol>
+        <h3 class="sr-section">Fix agent log</h3>
+        <pre class="log" id="sr-agent-log">No agent run yet.</pre>
+        <h3 class="sr-section">History</h3>
+        <div style="overflow-x:auto"><table class="history">
+          <thead><tr><th>Finished</th><th>Commit</th><th>What ran</th><th>Result</th><th>Errors</th></tr></thead>
+          <tbody id="sr-history"><tr><td colspan="5" class="sr-empty">No runs yet.</td></tr></tbody>
+        </table></div>
+        <p class="sr-note" id="sr-note"></p>
+      </details>
     </section>
 
     <section class="card" role="tabpanel" id="panel-how" aria-labelledby="tab-how" hidden>
@@ -787,18 +837,26 @@
       let currentFindings = [];
       const keyOf = f => f.rule + '|' + f.line + '|' + f.file;
 
+      // Is this finding (same rule, same file) still present in the files on disk?
+      let diskKeys = new Set();
+      const onDisk = f => diskKeys.has(f.rule + '|' + f.file);
+
       function renderFindings(data) {
+        const diskRep = data.state && data.state.report;
+        diskKeys = new Set(diskRep ? diskRep.findings.map(f => f.rule + '|' + f.file) : []);
         const s = data.state;
-        const report = s && s.report;
+        const report = source === 'head' ? head.report : s && s.report;
         const box = $('sr-findings');
         const target = data.running && s && s.target ? s.target : null;
-        const signature = JSON.stringify([report && report.findings, data.running, target, [...expanded]]);
+        const signature = JSON.stringify([source, report && report.findings, [...diskKeys], data.running, target, [...expanded], head.error, head.loading]);
         if (signature === lastFindingsKey) return;   // nothing changed: keep DOM (and focus) as is
         lastFindingsKey = signature;
         currentFindings = report ? report.findings : [];
+        $('sr-expand').hidden = !currentFindings.length;
 
+        if (source === 'head' && !report) { box.innerHTML = '<p class="sr-empty">' + esc(head.error || 'Reviewing the last commit…') + '</p>'; return; }
         if (!report) { box.innerHTML = '<p class="sr-empty">No report yet.</p>'; return; }
-        if (!report.findings.length) { box.innerHTML = '<p class="sr-empty">✅ No spec errors or warnings.</p>'; return; }
+        if (!report.findings.length) { box.innerHTML = '<div class="sr-allclear"><b>✓ No spec errors</b>' + (source === 'head' ? 'Your last commit follows the spec.' : 'Your files follow error-handling-spec.md.') + '</div>'; return; }
 
         const rows = report.findings.map((f, i) => {
           const key = keyOf(f);
@@ -806,29 +864,29 @@
           const resolving = target && target.rule === f.rule && target.file === f.file;
           const btn = resolving
             ? '<button type="button" class="btn-mini busy" disabled>Resolving…</button>'
+            : source === 'head' && !onDisk(f)
+            ? '<span class="sr-fixed" title="Your files on disk no longer have this error. Commit and push to update GitHub.">✓ Fixed</span>'
             : '<button type="button" class="btn-mini" data-resolve="' + i + '"' + (data.running ? ' disabled' : '') +
               ' aria-label="Resolve ' + esc(f.rule) + ' in ' + esc(f.file) + ' line ' + esc(f.line) + ' with the agent">Resolve</button>';
           const snippet = f.snippet && f.snippet.length ? '<pre class="code">' + f.snippet.map(l =>
             '<span class="' + (l.hit ? 'hit' : '') + '"><span class="ln">' + l.line + '</span>' + esc(l.text) + '</span>').join('') + '</pre>' : '';
           return '<tr class="sr-row sev-' + esc(f.severity) + (open ? ' open' : '') + '" data-toggle="' + i + '">' +
               '<td><button type="button" class="sr-toggle" aria-expanded="' + open + '" aria-controls="sr-d-' + i + '" aria-label="Show details">▶</button></td>' +
-              '<td><span class="sev">' + esc(f.severity) + '</span></td>' +
-              '<td class="rule">' + esc(f.rule) + '</td>' +
-              '<td>' + esc(f.title) + '</td>' +
-              '<td class="loc" title="' + esc(f.file) + ':' + esc(f.line) + '">' + esc(f.file) + ':' + esc(f.line) + '</td>' +
+              '<td class="rule" title="' + esc(f.severity) + '"><span class="sr-dot" aria-hidden="true"></span>' + esc(f.rule) + '<span class="visually-hidden"> (' + esc(f.severity) + ')</span></td>' +
+              '<td>' + esc(f.title.replace(/\s*\(spec[^)]*\)\s*$/, '')) + '</td>' +
+              '<td class="loc" title="' + esc(f.file) + ':' + esc(f.line) + '"><span class="sr-file">' + esc(f.file.split('/').pop()) + ':' + esc(f.line) + '</span><span class="sr-dir">' + esc(f.file.split('/').slice(0, -1).join('/')) + '</span></td>' +
               '<td>' + btn + '</td>' +
             '</tr>' +
-            '<tr class="sr-detail" id="sr-d-' + i + '"' + (open ? '' : ' hidden') + '><td colspan="6"><dl>' +
+            '<tr class="sr-detail" id="sr-d-' + i + '"' + (open ? '' : ' hidden') + '><td colspan="5"><dl>' +
               '<dt>Problem</dt><dd>' + esc(f.message) + '</dd>' +
               '<dt>Fix</dt><dd class="fix">' + esc(f.fix) + '</dd>' +
-              '<dt>Spec</dt><dd>error-handling-spec.md ' + esc(f.spec) + '</dd>' +
-              '<dt>Location</dt><dd class="loc">' + esc(f.file) + ', line ' + esc(f.line) + '</dd>' +
+              '<dt>Spec</dt><dd>error-handling-spec.md ' + esc(f.spec) + ' · <span class="loc">' + esc(f.file) + '</span></dd>' +
             '</dl>' + snippet + '</td></tr>';
         }).join('');
 
         box.innerHTML = '<div class="sr-table-wrap"><table class="sr-table">' +
-          '<colgroup><col class="c-toggle"><col class="c-sev"><col class="c-rule"><col><col class="c-loc"><col class="c-act"></colgroup>' +
-          '<thead><tr><th><span class="visually-hidden">Details</span></th><th>Severity</th><th>Rule</th><th>Problem</th><th>Location</th><th>Action</th></tr></thead>' +
+          '<colgroup><col class="c-toggle"><col class="c-rule"><col><col class="c-loc"><col class="c-act"></colgroup>' +
+          '<thead><tr><th><span class="visually-hidden">Details</span></th><th>Rule</th><th>Problem</th><th>Where</th><th><span class="visually-hidden">Action</span></th></tr></thead>' +
           '<tbody>' + rows + '</tbody></table></div>';
       }
 
@@ -852,11 +910,136 @@
         document.getElementById('sr-d-' + row.dataset.toggle).hidden = !open;
         lastFindingsKey = JSON.stringify([currentFindings, busy, null, [...expanded]]); // keep in sync without a rebuild
       });
-      $('sr-expand').addEventListener('click', () => { currentFindings.forEach(f => expanded.add(keyOf(f))); lastFindingsKey = ''; refresh(); });
-      $('sr-collapse').addEventListener('click', () => { expanded.clear(); lastFindingsKey = ''; refresh(); });
+      $('sr-expand').addEventListener('click', () => {
+        const allOpen = currentFindings.length && currentFindings.every(f => expanded.has(keyOf(f)));
+        if (allOpen) expanded.clear(); else currentFindings.forEach(f => expanded.add(keyOf(f)));
+        $('sr-expand').textContent = allOpen ? 'Expand all' : 'Collapse all';
+        lastFindingsKey = ''; if (lastData) render(lastData);
+      });
 
+      // Which code the error table shows: 'disk' (working files) or 'head' (last commit = what GitHub checks).
+      let source = 'disk';
+      let head = { sha: null, report: null, loading: false, error: null };
+      async function loadHead(sha) {
+        if (head.loading || head.sha === sha) return;   // once per commit (no retry loop on errors)
+        head = { sha, report: null, loading: true, error: null };
+        try {
+          const res = await fetch('/api/spec-review/head', { signal: AbortSignal.timeout(30000) });
+          const body = await res.json();
+          if (!res.ok) { head.error = body.error ? body.error.message : 'HTTP ' + res.status; return; }
+          head = { sha, report: body.report, loading: false, error: null, short: body.head };
+        } catch (err) {
+          head.error = 'Could not review the last commit (' + err.message + ').';
+        } finally {
+          head.loading = false;
+          lastFindingsKey = '';
+          lastSyncHtml = null;
+          if (lastData) render(lastData);
+        }
+      }
+      function setSource(next) {
+        source = next;
+        lastSyncHtml = null;
+        $('src-disk').setAttribute('aria-pressed', String(source === 'disk'));
+        $('src-head').setAttribute('aria-pressed', String(source === 'head'));
+        lastFindingsKey = '';
+        if (lastData) render(lastData);
+      }
+      $('src-disk').addEventListener('click', () => setSource('disk'));
+      $('src-head').addEventListener('click', () => setSource('head'));
+
+      let lastSyncHtml = null;
+      // One summary card: result for the selected view + GitHub and uncommitted-files chips.
+      function renderSync(data) {
+        const g = data.git || { uncommitted: [] }, gh = data.github;
+        const rep = source === 'head' ? head.report : data.state && data.state.report;
+        const box = $('sr-summary');
+        let cls = '', icon = '…', title = 'Not checked yet', sub = 'Press Run review.';
+        if (data.running) { cls = ''; icon = '⏱'; title = 'Working…'; sub = 'See the progress above.'; }
+        else if (rep) {
+          const e = rep.errors, w = rep.warnings;
+          cls = e ? 'bad' : w ? 'warn' : 'good';
+          icon = e ? '!' : w ? '!' : '✓';
+          title = e || w ? [e ? e + ' error' + (e > 1 ? 's' : '') : '', w ? w + ' warning' + (w > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') : 'All clear';
+          sub = source === 'head'
+            ? 'Last commit ' + (head.short || '') + ' — what GitHub checks'
+            : 'Files on disk' + (data.state && data.state.updatedAt ? ' · checked ' + time(data.state.updatedAt) : '');
+        } else if (source === 'head') { title = head.error || 'Checking last commit…'; sub = ''; }
+
+        const chips = [];
+        if (gh && gh.sha) {
+          const ok = gh.conclusion === 'success';
+          const run = gh.status !== 'completed' || (g.upstreamHead && gh.sha !== g.upstreamHead);   // new push not picked up yet
+          chips.push('<a class="sr-chip ' + (run ? '' : ok ? 'good' : 'bad') + '" href="' + esc(gh.url) + '" target="_blank" rel="noopener" title="Latest GitHub Spec Review run on ' + esc(gh.sha) + '">GitHub ' + (run ? '⏳ running' : ok ? '✓ passed' : '✕ failed') + ' ↗</a>');
+        }
+        const n = g.uncommitted.length;
+        if (n) chips.push('<span class="sr-chip warn" title="' + esc(g.uncommitted.join('\n')) + '">' + n + ' uncommitted file' + (n > 1 ? 's' : '') + '</span>');
+        if (g.ahead) chips.push('<span class="sr-chip warn" title="Push to let GitHub check them">' + g.ahead + ' commit' + (g.ahead > 1 ? 's' : '') + ' not pushed</span>');
+
+        const html = cls + '|' + icon + '|' + title + '|' + sub + '|' + chips.join('');
+        if (lastSyncHtml === html) return;
+        lastSyncHtml = html;
+        box.className = 'sr-summary ' + cls;
+        box.querySelector('.sr-sum-icon').textContent = icon;
+        box.querySelector('.sr-sum-title').textContent = title;
+        box.querySelector('.sr-sum-sub').textContent = sub;
+        box.querySelector('.sr-chips').innerHTML = chips.join('');
+
+        // Counts in the view switch, so the two views are easy to compare.
+        const count = r => r ? ' (' + (r.errors + r.warnings) + ')' : '';
+        $('src-disk').textContent = 'On disk' + count(data.state && data.state.report);
+        $('src-head').textContent = 'Last commit · GitHub' + count(head.report);
+        // All of the last commit's findings are gone on disk → offer to commit & push them.
+        const diskRep2 = data.state && data.state.report;
+        const headFindings = head.report ? head.report.findings : [];
+        const diskSet = new Set(diskRep2 ? diskRep2.findings.map(f => f.rule + '|' + f.file) : []);
+        const fixedFiles = [...new Set(headFindings.filter(f => !diskSet.has(f.rule + '|' + f.file)).map(f => f.file))].filter(f => g.uncommitted.includes(f));
+        const allFixed = headFindings.length > 0 && diskRep2 && headFindings.every(f => !diskSet.has(f.rule + '|' + f.file));
+        if (!publishing && !publishMsg) {
+          $('sr-publish').classList.toggle('on', Boolean(allFixed && fixedFiles.length && !data.running));
+          $('sr-publish').classList.remove('err');
+          $('sr-publish-text').innerHTML = '<b>All ' + headFindings.length + ' problems from your last commit are fixed on disk</b>GitHub still shows the old commit. Commit and push ' +
+            fixedFiles.map(f => '<code>' + esc(f.split('/').pop()) + '</code>').join(', ') + ' to update it.';
+          $('sr-publish-btn').hidden = false;
+        }
+        $('sr-hint').textContent = source === 'head'
+          ? (allFixed ? '' : 'Exactly what GitHub checks. Rows marked “✓ Fixed” are already fixed in your files — they just need to be committed and pushed.')
+          : !allFixed && n && head.report && (head.report.errors + head.report.warnings) !== ((data.state && data.state.report) ? data.state.report.errors + data.state.report.warnings : 0)
+          ? 'Your uncommitted changes differ from what GitHub checked — commit and push them to update GitHub.'
+          : '';
+      }
+
+      let publishing = false, publishMsg = false;
+      $('sr-publish-btn').addEventListener('click', async () => {
+        publishing = true;
+        const btn = $('sr-publish-btn');
+        btn.disabled = true; btn.textContent = 'Committing & pushing…';
+        let ok = false, text;
+        try {
+          const res = await fetch('/api/spec-review/publish', { method: 'POST', signal: AbortSignal.timeout(60000) });
+          const body = await res.json().catch(() => null);
+          ok = res.ok;
+          text = ok
+            ? '<b>✓ Committed ' + esc(body.commit) + ' and pushed</b>GitHub is checking it now — the GitHub chip will turn green when it passes.'
+            : '<b>Not done</b>' + esc(body && body.error ? body.error.message : 'HTTP ' + res.status);
+        } catch (err) {
+          text = '<b>Not done</b>' + esc(err.message);
+        }
+        publishing = false; publishMsg = true;
+        btn.disabled = false; btn.textContent = 'Commit & push fixes';
+        btn.hidden = ok;
+        $('sr-publish').classList.add('on');
+        $('sr-publish').classList.toggle('err', !ok);
+        $('sr-publish-text').innerHTML = text;
+        setTimeout(() => { publishMsg = false; lastSyncHtml = null; }, ok ? 90000 : 15000);
+        head.sha = null; lastSyncHtml = null; lastFindingsKey = '';
+        refresh();
+      });
+
+      let lastData = null;
       let lastReport = null;
       function render(data) {
+        lastData = data;
         const s = data.state;
         // While a new run has not produced its report yet, keep showing the previous one.
         if (s && s.report) lastReport = s.report;
@@ -865,9 +1048,8 @@
         const badge = $('spec-badge');
         badge.textContent = r ? (r.errors || '✓') : '–';
         badge.className = 'badge' + (r ? (r.errors ? ' err' : ' ok') : '');
-        $('sr-errors').textContent = r ? r.errors : '–';
-        $('sr-warnings').textContent = r ? r.warnings : '–';
-        $('sr-commit').textContent = s ? (s.commit || '–') : '–';
+        if (data.git && data.git.headFull && head.sha !== data.git.headFull) loadHead(data.git.headFull);
+        renderSync(data);
         renderStatus(data);
         renderFindings(data);
         $('sr-steps').innerHTML = s && s.steps.length
@@ -877,10 +1059,10 @@
         const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
         log.textContent = data.agentLog || 'No agent run yet.';
         if (atBottom) log.scrollTop = log.scrollHeight;
-        $('sr-history').innerHTML = data.history.length ? data.history.map(h =>
-          '<tr><td>' + esc(new Date(h.finishedAt).toLocaleString()) + '</td><td>' + esc(h.commit) + '</td><td>' + esc(h.mode) +
-          '</td><td>' + esc(h.status) + '</td><td>' + esc(h.errorsBefore) + ' → ' + esc(h.errorsAfter) + '</td><td>' + esc(h.fixCommit || '') + '</td></tr>').join('')
-          : '<tr><td colspan="6" class="sr-empty">No runs yet.</td></tr>';
+        $('sr-history').innerHTML = data.history.length ? data.history.slice(0, 10).map(h =>
+          '<tr><td>' + esc(new Date(h.finishedAt).toLocaleString()) + '</td><td>' + esc(h.commit) + '</td><td>' + esc(h.target ? 'Resolve ' + h.target.rule : /fix/.test(h.mode) ? 'Fix all' : 'Review') +
+          '</td><td>' + esc(h.status) + '</td><td>' + esc(h.errorsBefore) + ' → ' + esc(h.errorsAfter) + '</td></tr>').join('')
+          : '<tr><td colspan="5" class="sr-empty">No runs yet.</td></tr>';
         busy = data.running;
         $('sr-run').disabled = busy;
         $('sr-fix').disabled = busy;
