@@ -1,0 +1,66 @@
+name: Specification Review
+
+# Runs on every push to any branch, on every pull request, and on demand.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spec-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  spec-review:
+    name: Error-handling spec review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test the reviewer
+        run: node --test scripts/spec-review/spec-review.test.mjs
+
+      - name: Review code against error-handling-spec.md
+        run: node scripts/spec-review/spec-review.mjs
+
+  # Optional AI review of the PR diff against the spec.
+  # Runs only on pull requests and only when the ANTHROPIC_API_KEY repo secret is set; otherwise it is skipped.
+  ai-spec-review:
+    name: AI spec review (optional)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - name: Check for API key
+        id: key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: echo "present=$([ -n "$ANTHROPIC_API_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.present == 'true'
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        if: steps.key.outputs.present == 'true'
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Review the changes in this pull request (git diff origin/${{ github.base_ref }}...HEAD)
+            against error-handling-spec.md, using the error-handling skill in .claude/skills/error-handling/SKILL.md.
+            Report only real spec violations, each with file, line, the spec section it breaks, and the fix.
+            Post the result as one PR comment. If there are no violations, say so in one line.
+          claude_args: "--allowedTools Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(gh pr comment:*)"
