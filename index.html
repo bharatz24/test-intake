@@ -334,6 +334,74 @@
       .sr-progress, .sr-watch .arc, .sr-watch .hand, .sr-bar::after, .sr-stepper li.now::before { animation: none !important; }
     }
 
+    /* ---------- How it works (process diagram) ---------- */
+    .how-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 14px; }
+    .how-controls .btn { padding: 9px 16px; font-size: .88rem; }
+    .how-pos { margin-left: auto; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .how-live { display: none; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 14px; border-radius: 10px; background: #e9f8f0; color: #146b43; font-size: .88rem; font-weight: 600; }
+    .how-live.on { display: flex; }
+    .how-live .dot { background: var(--success); animation: pulse .8s infinite alternate; }
+    .how-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 18px; padding: 0; list-style: none; font-size: .8rem; color: var(--muted); }
+    .how-legend li { display: inline-flex; align-items: center; gap: 6px; }
+    .how-legend i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+    .a-browser { --c: #5b5bf0; } .a-server { --c: #1f7ae0; } .a-orch { --c: #2b2f4a; } .a-agent { --c: #d9772b; } .a-git { --c: #1f9d61; }
+    .how-legend i { background: var(--c); }
+    .how-flow { list-style: none; margin: 0; padding: 0; counter-reset: none; }
+    .how-step { position: relative; padding-bottom: 26px; }
+    .how-step:last-child { padding-bottom: 0; }
+    .how-step::after { /* connector arrow to the next step */
+      content: ''; position: absolute; left: 21px; top: 46px; bottom: 4px; width: 2px; background: var(--line);
+    }
+    .how-step::before { content: ''; position: absolute; left: 16px; bottom: 2px; border: 6px solid transparent; border-top-color: var(--line); border-bottom: 0; }
+    .how-step:last-child::after, .how-step:last-child::before { display: none; }
+    .how-step.is-done::after { background: var(--success); }
+    .how-step.is-done::before { border-top-color: var(--success); }
+    .how-node {
+      display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: start; width: 100%; text-align: left;
+      border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer;
+    }
+    .how-num {
+      width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800;
+      background: #fff; color: var(--c); border: 3px solid var(--c); position: relative; z-index: 1; transition: transform .25s, background .25s, color .25s;
+    }
+    .how-step.decision .how-num { border-radius: 10px; transform: rotate(45deg); width: 38px; height: 38px; margin: 3px; }
+    .how-step.decision .how-num span { transform: rotate(-45deg); }
+    .how-box { border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 12px; padding: 10px 14px; background: #fff; transition: box-shadow .25s, border-color .25s, opacity .25s; }
+    .how-node:hover .how-box { box-shadow: 0 6px 18px rgba(20,20,60,.08); }
+    .how-node:focus-visible { outline: none; }
+    .how-node:focus-visible .how-box { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .how-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+    .how-title { font-weight: 700; }
+    .how-actor { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 2px 8px; border-radius: 999px; color: #fff; background: var(--c); }
+    .how-where { display: block; font-family: ui-monospace, Consolas, monospace; font-size: .78rem; color: var(--muted); margin-top: 2px; }
+    .how-body { display: none; margin-top: 10px; }
+    .how-body p { margin: 0 0 8px; font-size: .92rem; }
+    .how-body pre { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--bg); color: #e6e7f2; font-size: .78rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; }
+    .how-branch { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: .8rem; font-weight: 600; }
+    .how-branch span { padding: 3px 10px; border-radius: 999px; }
+    .how-branch .yes { background: #e2f6ec; color: #146b43; }
+    .how-branch .no { background: #fde8e8; color: var(--error); }
+    .how-step.is-open .how-body { display: block; }
+    .how-step.is-now .how-num { background: var(--c); color: #fff; transform: scale(1.12); box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 22%, transparent); animation: how-glow 1.2s ease-in-out infinite alternate; }
+    .how-step.decision.is-now .how-num { transform: rotate(45deg) scale(1.12); }
+    @keyframes how-glow { to { box-shadow: 0 0 0 11px color-mix(in srgb, var(--c) 8%, transparent); } }
+    .how-step.is-now .how-box { box-shadow: 0 10px 26px rgba(20,20,60,.12); border-color: var(--c); }
+    .how-step.is-done .how-num { background: var(--success); border-color: var(--success); color: #fff; }
+    .how-step.is-done .how-num span { font-size: 0; }
+    .how-step.is-done .how-num span::after { content: '✓'; font-size: 1.1rem; }
+    .how-step.is-skip .how-box, .how-step.is-skip .how-num { opacity: .4; }
+    .how-loop { position: relative; margin: 0 0 26px; padding: 14px 14px 0; border: 2px dashed #e7b48c; border-radius: 16px; }
+    .how-loop > .how-step:last-child { padding-bottom: 14px; }
+    .how-loop-label { position: absolute; top: -12px; right: 14px; background: #fff; padding: 0 8px; font-size: .78rem; font-weight: 700; color: #b5601e; }
+    .how-loop.is-retry { border-color: var(--error); }
+    .how-loop.is-retry .how-loop-label { color: var(--error); }
+    .how-loop + .how-step::after { top: 46px; }
+    .how-done-banner { display: none; margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: #e9f8f0; color: #146b43; font-weight: 700; }
+    .how-done-banner.on { display: block; animation: sr-pop .35s ease-out; }
+    @media (prefers-reduced-motion: reduce) {
+      .how-step.is-now .how-num { animation: none; }
+    }
+
     /* ---------- Responsive ---------- */
     @media (max-width: 640px) {
       .hero { padding: 72px 20px 100px; }
@@ -369,6 +437,7 @@
       <button class="tab" role="tab" id="tab-spec" aria-controls="panel-spec" aria-selected="false" tabindex="-1">
         Spec Review <span class="badge" id="spec-badge">–</span>
       </button>
+      <button class="tab" role="tab" id="tab-how" aria-controls="panel-how" aria-selected="false" tabindex="-1">How it works</button>
     </div>
 
     <section class="card" role="tabpanel" id="panel-form" aria-labelledby="tab-form">
@@ -516,6 +585,32 @@
 
       <p class="sr-note" id="sr-note"></p>
     </section>
+
+    <section class="card" role="tabpanel" id="panel-how" aria-labelledby="tab-how" hidden>
+      <h2>How “Resolve” works</h2>
+      <p class="sub">Everything that happens after you press <b>Resolve</b> on an error, step by step. Press <b>Play</b> to walk through it, or click any step.</p>
+
+      <div class="how-live" id="how-live" role="status" aria-live="polite"><span class="dot"></span><span id="how-live-text">LIVE — following the run in progress</span></div>
+
+      <div class="how-controls">
+        <button type="button" class="btn btn-primary" id="how-play">▶ Play</button>
+        <button type="button" class="btn btn-ghost" id="how-prev" aria-label="Previous step">‹ Prev</button>
+        <button type="button" class="btn btn-ghost" id="how-next" aria-label="Next step">Next ›</button>
+        <button type="button" class="btn btn-ghost" id="how-reset">Reset</button>
+        <span class="how-pos" id="how-pos" aria-live="polite">Step 1 of 9</span>
+      </div>
+
+      <ul class="how-legend" aria-label="Who does each step">
+        <li class="a-browser"><i></i>Your browser</li>
+        <li class="a-server"><i></i>Dev server</li>
+        <li class="a-orch"><i></i>Orchestrator</li>
+        <li class="a-agent"><i></i>Claude Code fix agent</li>
+        <li class="a-git"><i></i>Git / your files</li>
+      </ul>
+
+      <ol class="how-flow" id="how-flow"></ol>
+      <div class="how-done-banner" id="how-done" role="status">✓ Complete — the error is resolved and the tab is up to date.</div>
+    </section>
   </main>
 
   <footer>Testing page — no data leaves your browser.</footer>
@@ -646,8 +741,8 @@
   <script>
     // ---------- Tabs + Spec Review error log ----------
     (function () {
-      const tabs = [document.getElementById('tab-form'), document.getElementById('tab-spec')];
-      const panels = { 'tab-form': document.getElementById('panel-form'), 'tab-spec': document.getElementById('panel-spec') };
+      const tabs = [document.getElementById('tab-form'), document.getElementById('tab-spec'), document.getElementById('tab-how')];
+      const panels = { 'tab-form': document.getElementById('panel-form'), 'tab-spec': document.getElementById('panel-spec'), 'tab-how': document.getElementById('panel-how') };
 
       function select(tab) {
         tabs.forEach(t => {
@@ -657,6 +752,7 @@
           panels[t.id].hidden = !on;
         });
         if (tab.id === 'tab-spec') { history.replaceState(null, '', '#spec-review'); refresh(); }
+        else if (tab.id === 'tab-how') { history.replaceState(null, '', '#how-it-works'); refresh(); }
         else history.replaceState(null, '', location.pathname);
       }
       tabs.forEach((t, i) => {
@@ -790,10 +886,165 @@
         $('sr-fix').disabled = busy;
         $('sr-fix').textContent = busy ? 'Agent running…' : 'Fix all with agent';
         renderProgress(data);
+        how.live(data);
         $('sr-note').textContent = data.autocommit
           ? 'Auto-commit after a fix: on · auto-push: ' + (data.autopush ? 'on' : 'off') + ' (git config spec-review.autocommit / spec-review.autopush).'
           : 'Auto-commit: off — the agent resolves errors and leaves the changes for you to review and commit (git config spec-review.autocommit).';
       }
+
+      // ---------- How it works: process diagram ----------
+      const how = (function () {
+        const STEPS = [
+          { actor: 'browser', title: 'You click Resolve', where: 'index.html · Spec Review tab',
+            what: 'The error on that row (rule, file, line) is sent to the local server. The stopwatch card appears instantly so you know it started.',
+            data: 'POST /api/spec-review/fix\n{ "rule": "EH005", "file": "demo/user-details/api.js", "line": 21 }' },
+          { actor: 'server', title: 'Dev server checks the request', where: 'scripts/dev-server.mjs',
+            what: 'Accepts it only from this page (Origin check), validates rule / file / line, refuses if another run is already going, then starts the orchestrator in the background.',
+            data: 'node scripts/spec-review/orchestrate.mjs --fix --no-commit \\\n  --target "EH005|21|demo/user-details/api.js"' },
+          { actor: 'orch', title: 'Orchestrator reviews the code', where: 'orchestrate.mjs → spec-review.mjs',
+            what: 'Runs the Spec Review on the files as they are on disk and confirms the error is still there. If it is already gone, it stops: “nothing to fix”.',
+            data: 'reviewed: 5 error(s), 3 warning(s)' },
+          { actor: 'orch', title: 'Builds the fix instructions', where: 'orchestrate.mjs · agentPrompt()',
+            what: 'Writes instructions for just this one error: what is wrong, the spec section and the suggested fix, plus rules — no git, no “ignore” comments, don’t touch the spec, scripts, workflow, hook or skill.',
+            data: 'Fix ONLY the single finding below…\n{ "rule": "EH005", "line": 21,\n  "fix": "Use a parameterized query: pool.query(\'… WHERE id = $1\', [id])" }' },
+          { actor: 'agent', title: 'Claude Code fix agent edits the file', where: 'claude -p  (headless Claude Code)', loop: true,
+            what: 'Reads the file, the error-handling skill and its templates, changes the code, and runs the review itself to check its work. Everything it does streams into the “Fix agent log”.',
+            data: 'Allowed tools: Read, Edit, Write, Glob, Grep,\n  Bash(node scripts/spec-review/spec-review.mjs)' },
+          { actor: 'orch', title: 'Re-check: is the error gone?', where: 'orchestrate.mjs', loop: true, decision: true,
+            what: 'Runs the review again. Success means this error is gone AND no new errors appeared. If not, it goes back to the fix agent (max 2 attempts); after that it stops as Failed and leaves the changes for you.',
+            data: 're-reviewed: 4 error(s), 3 warning(s)   ✓ EH005 gone',
+            branch: ['Yes → continue', 'No → back to step 5 (max 2×)'] },
+          { actor: 'orch', title: 'Safety checks', where: 'orchestrate.mjs',
+            what: 'Works out exactly which files the agent changed and makes sure none are protected (spec, review scripts, workflow, hook, skill). Your own unrelated edits are left alone.',
+            data: 'changed: demo/user-details/api.js' },
+          { actor: 'git', title: 'Result is saved', where: 'git config spec-review.autocommit',
+            what: 'Auto-commit OFF (your setting): the fix stays uncommitted for you to review and commit. Auto-commit ON: it commits only the agent’s files — and pushes if auto-push is on.',
+            data: 'Fixes left uncommitted in 1 file(s): demo/user-details/api.js' },
+          { actor: 'browser', title: 'Tab updates — done', where: 'index.html · Spec Review tab',
+            what: 'The stopwatch shows “✓ Done in …”, the error row disappears from the table, the counts drop, and the run is added to Run history.',
+            data: 'Resolved — EH005 in demo/user-details/api.js resolved (not committed).' },
+        ];
+        const N = STEPS.length;
+        const flow = document.getElementById('how-flow');
+        let cur = 0, done = -1, playing = null, isLive = false, wasLive = false, retry = false, skip = new Set();
+
+        // Build the diagram once. Steps 5 and 6 sit inside the dashed retry loop.
+        let html = '';
+        STEPS.forEach((st, i) => {
+          const node = '<li class="how-step a-' + st.actor + (st.decision ? ' decision' : '') + '" data-i="' + i + '">' +
+            '<button type="button" class="how-node" aria-expanded="false" aria-controls="how-b-' + i + '">' +
+              '<span class="how-num"><span>' + (i + 1) + '</span></span>' +
+              '<span class="how-box"><span class="how-top"><span class="how-title">' + esc(st.title) + '</span>' +
+                '<span class="how-actor">' + ({ browser: 'Browser', server: 'Server', orch: 'Orchestrator', agent: 'Fix agent', git: 'Git' })[st.actor] + '</span></span>' +
+                '<span class="how-where">' + esc(st.where) + '</span>' +
+                '<span class="how-body" id="how-b-' + i + '"><p>' + esc(st.what) + '</p><pre>' + esc(st.data) + '</pre>' +
+                (st.branch ? '<span class="how-branch"><span class="yes">' + esc(st.branch[0]) + '</span><span class="no">' + esc(st.branch[1]) + '</span></span>' : '') +
+                '</span></span>' +
+            '</button></li>';
+          if (st.loop && !(STEPS[i - 1] && STEPS[i - 1].loop)) html += '<li class="how-loop" id="how-loop"><span class="how-loop-label">↺ repeats until fixed (max 2 attempts)</span><ol class="how-flow">';
+          html += node;
+          if (st.loop && !(STEPS[i + 1] && STEPS[i + 1].loop)) html += '</ol></li>';
+        });
+        flow.innerHTML = html;
+        const items = [...flow.querySelectorAll('.how-step')];
+
+        function paint(scroll) {
+          items.forEach((li, i) => {
+            li.classList.toggle('is-done', i <= done);
+            li.classList.toggle('is-now', i === cur && i > done);
+            li.classList.toggle('is-open', i === cur);
+            li.classList.toggle('is-skip', skip.has(i));
+            li.querySelector('.how-node').setAttribute('aria-expanded', String(i === cur));
+            if (i === cur && i > done) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+          });
+          document.getElementById('how-loop').classList.toggle('is-retry', retry);
+          const complete = done >= N - 1;
+          document.getElementById('how-done').classList.toggle('on', complete);
+          document.getElementById('how-pos').textContent = complete ? 'Complete ✓' : 'Step ' + (cur + 1) + ' of ' + N;
+          document.getElementById('how-prev').disabled = isLive || cur === 0;
+          document.getElementById('how-next').disabled = isLive || complete;
+          document.getElementById('how-play').disabled = isLive;
+          document.getElementById('how-reset').disabled = isLive;
+          if (scroll && !document.getElementById('panel-how').hidden) items[cur].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        function go(i) { cur = Math.max(0, Math.min(N - 1, i)); done = cur - 1; paint(true); }
+        function next() {
+          if (done >= N - 1) return stop();
+          if (cur === done + 1 && cur < N - 1) { done = cur; cur++; } else { done = N - 1; cur = N - 1; }
+          paint(true);
+          if (done >= N - 1) stop();
+        }
+        function stop() { clearInterval(playing); playing = null; document.getElementById('how-play').textContent = done >= N - 1 ? '↻ Replay' : '▶ Play'; }
+        function play() {
+          if (playing) return stop();
+          if (done >= N - 1) { cur = 0; done = -1; skip.clear(); retry = false; resetData(); }
+          document.getElementById('how-play').textContent = '⏸ Pause';
+          paint(true);
+          playing = setInterval(next, 2200);
+        }
+
+        document.getElementById('how-play').addEventListener('click', play);
+        document.getElementById('how-next').addEventListener('click', () => { stop(); next(); });
+        document.getElementById('how-prev').addEventListener('click', () => { stop(); go(cur - 1); });
+        document.getElementById('how-reset').addEventListener('click', () => { stop(); skip.clear(); retry = false; resetData(); go(0); });
+        flow.addEventListener('click', e => {
+          const li = e.target.closest('.how-step');
+          if (!li || isLive) return;
+          stop(); go(Number(li.dataset.i));
+        });
+
+        // During/after a real run, show its actual data in the example boxes (otherwise the sample text).
+        const sample = STEPS.map(st => st.data);
+        function setData(i, text) { items[i].querySelector('.how-body pre').textContent = text; }
+        function fillFromRun(s) {
+          const byStage = st => { const m = s.steps.filter(x => x.stage === st); return m.length ? m[m.length - 1].message : null; };
+          if (s.target) setData(0, 'POST /api/spec-review/fix\n' + JSON.stringify(s.target));
+          if (byStage('reviewed')) setData(2, 'reviewed: ' + byStage('reviewed'));
+          if (byStage('re-reviewed')) setData(5, 're-reviewed: ' + byStage('re-reviewed') + (s.attempts > 1 ? '   (attempt ' + s.attempts + ')' : ''));
+          const changed = byStage('changed') || byStage('committed');
+          if (changed) { setData(6, changed); setData(7, changed); }
+          const last = s.steps[s.steps.length - 1];
+          if (FINAL.has(s.status) && last) setData(8, s.status + ' — ' + last.message);
+        }
+        function resetData() { sample.forEach((t, i) => setData(i, t)); }
+
+        // Follow a real run: map the orchestrator's state to a diagram step.
+        function live(data) {
+          const s = data.state;
+          const running = data.running && s && !FINAL.has(s.status);
+          if (running) {
+            stop();
+            isLive = wasLive = true;
+            const reviewOnly = !/fix/.test(s.mode);
+            skip = reviewOnly ? new Set([3, 4, 5, 6, 7]) : new Set();
+            const last = s.steps[s.steps.length - 1];
+            let step = 2;                                               // reviewing
+            if (s.status === 'fixing') step = 4;                        // agent working (3 = prompt, done)
+            if (last && last.stage === 're-reviewed') step = 5;
+            if (s.status === 'committing' || s.status === 'pushing') step = 7;
+            retry = s.attempts > 1;
+            cur = step; done = step - 1;
+            document.getElementById('how-live-text').textContent = 'LIVE — following ' + (s.target ? 'Resolve ' + s.target.rule + ' in ' + s.target.file : s.mode) + (retry ? ' · retry ' + s.attempts : '');
+            document.getElementById('how-live').classList.add('on');
+            fillFromRun(s);
+            paint(true);
+            return;
+          }
+          if (wasLive && s && FINAL.has(s.status)) {
+            wasLive = false; isLive = false;
+            const ok = s.status === 'resolved' || s.status === 'passed';
+            if (ok) { done = N - 1; cur = N - 1; }
+            fillFromRun(s);
+            document.getElementById('how-live-text').textContent = ok ? 'Run finished: ' + s.status : 'Run stopped: ' + s.status + ' — see the Spec Review tab';
+            setTimeout(() => document.getElementById('how-live').classList.remove('on'), 8000);
+            stop();
+            paint(true);
+          }
+        }
+
+        paint(false);
+        return { live };
+      })();
 
       // ---------- Processing splash with stopwatch ----------
       const FINAL = new Set(['passed', 'failed', 'resolved', 'error']);
@@ -887,7 +1138,7 @@
         } catch (err) {
           $('sr-status').innerHTML = '<span class="dot error"></span><span>Cannot reach the Spec Review server. Start it with <code>node scripts/dev-server.mjs</code> and open http://localhost:5173.</span>';
         }
-        const visible = !panels['tab-spec'].hidden;
+        const visible = !panels['tab-spec'].hidden || !panels['tab-how'].hidden;
         timer = setTimeout(refresh, busy ? 1500 : visible ? 5000 : 15000);
       }
 
@@ -918,6 +1169,7 @@
       $('sr-fix').addEventListener('click', () => start('fix'));
 
       if (location.hash === '#spec-review') select(tabs[1]);
+      if (location.hash === '#how-it-works') select(tabs[2]);
       refresh();
     })();
   </script>

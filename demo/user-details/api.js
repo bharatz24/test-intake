@@ -3,6 +3,7 @@
 const express = require('express');
 const { pool } = require('../db');
 const logger = require('../logger');
+const { NotFoundError } = require('../errors');
 
 const router = express.Router();
 
@@ -23,8 +24,8 @@ router.post('/users', async (req, res) => {
     res.status(201).json({ ok: true });
   } catch (err) {
     if (err.code === '23505') {
-      // EH002: USER_ALREADY_EXISTS is not in the spec's error code catalog
-      return res.status(409).json({ error: { code: 'USER_ALREADY_EXISTS', message: 'User exists' } });
+      // Postgres unique_violation maps to the catalog code CONFLICT (spec §3 / §5)
+      return res.status(409).json({ error: { code: 'CONFLICT', message: 'This record already exists.' } });
     }
     // EH004: sends the raw error and stack trace to the user
     res.status(500).json({ message: err.message, stack: err.stack });
@@ -35,16 +36,19 @@ router.post('/users', async (req, res) => {
 router.get('/users/:id', async (req, res) => {
   const result = await pool.query('SELECT * FROM users WHERE id = $1', [req.params.id]);
   if (!result.rows.length) {
-    throw 'User not found'; // EH001: raw string thrown
+    throw new NotFoundError('User');
   }
   res.json(result.rows[0]);
 });
 
 // Delete user details
-router.delete('/users/:id', async (req, res) => {
+router.delete('/users/:id', async (req, res, next) => {
   try {
     await pool.query('DELETE FROM users WHERE id = $1', [req.params.id]);
-  } catch (e) {} // EH003: empty catch — a failed delete is silently ignored
+  } catch (err) {
+    logger.error({ requestId: req.id, err }, 'failed to delete user details');
+    return next(err);
+  }
   res.status(204).end();
 });
 
