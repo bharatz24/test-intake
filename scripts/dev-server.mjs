@@ -27,6 +27,11 @@ const readTail = (file, max = 20_000) => {
   try { const s = fs.readFileSync(file, 'utf8'); return s.length > max ? s.slice(-max) : s; } catch { return ''; }
 };
 
+function autocommitEnabled() {
+  const r = spawnSync('git', ['config', '--bool', 'spec-review.autocommit'], { cwd: ROOT, encoding: 'utf8' });
+  return r.stdout.trim() !== 'false';
+}
+
 function autopushEnabled() {
   const r = spawnSync('git', ['config', '--bool', 'spec-review.autopush'], { cwd: ROOT, encoding: 'utf8' });
   return r.stdout.trim() === 'true';
@@ -46,7 +51,8 @@ function startOrchestrator(fix, target) {
   const a = ['scripts/spec-review/orchestrate.mjs'];
   if (fix) a.push('--fix');
   if (target) a.push('--target', `${target.rule}|${target.line}|${target.file}`);
-  if (fix && autopushEnabled()) a.push('--push');
+  if (fix && !autocommitEnabled()) a.push('--no-commit');
+  else if (fix && autopushEnabled()) a.push('--push');
   fs.mkdirSync(DIR, { recursive: true });
   const out = fs.openSync(path.join(DIR, 'orchestrator.out'), 'w');
   const child = spawn(process.execPath, a, { cwd: ROOT, detached: true, stdio: ['ignore', out, out], windowsHide: true });
@@ -82,6 +88,7 @@ const server = http.createServer((req, res) => {
     return send(res, 200, {
       running: running(),
       autopush: autopushEnabled(),
+      autocommit: autocommitEnabled(),
       state: readJson(path.join(DIR, 'state.json'), null),
       agentLog: readTail(path.join(DIR, 'agent.log')),
       history,

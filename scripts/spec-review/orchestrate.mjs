@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { buildReport } from './spec-review.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -23,7 +24,8 @@ const LOCK = path.join(DIR, 'lock');
 
 const args = process.argv.slice(2);
 const FIX = args.includes('--fix');
-const PUSH = args.includes('--push');
+const NO_COMMIT = args.includes('--no-commit'); // resolve errors but leave the changes uncommitted
+const PUSH = args.includes('--push') && !NO_COMMIT;
 const MAX_ATTEMPTS = Number(args[args.indexOf('--max-attempts') + 1]) || 2;
 // --target "EH001|13|demo/api/policies.js" → resolve only that one finding.
 export function parseTarget(value) {
@@ -42,7 +44,7 @@ const PROTECTED = [/^error-handling-spec\.md$/, /^scripts\/spec-review\//, /^\.g
 
 const state = {
   runId: `run_${Date.now()}`,
-  mode: (FIX ? (PUSH ? 'review + fix + push' : 'review + fix') : 'review only') + (TARGET ? ` (${TARGET.rule} only)` : ''),
+  mode: (FIX ? (NO_COMMIT ? 'review + fix (no commit)' : PUSH ? 'review + fix + push' : 'review + fix') : 'review only') + (TARGET ? ` (${TARGET.rule} only)` : ''),
   target: TARGET,
   status: 'reviewing',
   startedAt: new Date().toISOString(),
@@ -85,6 +87,15 @@ export function parsePorcelainZ(out) {
     if (entry[0] === 'R' || entry[0] === 'C') i++; // skip the rename source
   }
   return files;
+}
+
+// Content fingerprint of already-dirty files, so we can tell whether the agent touched them.
+function fingerprint(files) {
+  const out = new Map();
+  for (const f of files) {
+    try { out.set(f, createHash('sha1').update(fs.readFileSync(path.join(ROOT, f))).digest('hex')); } catch { out.set(f, null); }
+  }
+  return out;
 }
 
 function dirtyFiles() {
@@ -219,6 +230,7 @@ async function main() {
   if (!FIX) return finish('failed', 'Spec errors found. Run with --fix (or press "Fix all with agent") to resolve them.');
 
   const before = dirtyFiles();
+  const beforePrints = fingerprint(before);
   while (unresolved(report) && state.attempts < MAX_ATTEMPTS) {
     state.attempts++;
     state.status = 'fixing';
@@ -231,7 +243,9 @@ async function main() {
   const after = dirtyFiles();
   const changed = [...after].filter((f) => !before.has(f));
   const touchedProtected = changed.filter((f) => PROTECTED.some((re) => re.test(f)));
-  const skipped = [...after].filter((f) => before.has(f));
+  // Files that had your own uncommitted changes AND that the agent changed further.
+  const afterPrints = fingerprint([...after].filter((f) => before.has(f)));
+  const skipped = [...afterPrints].filter(([f, h]) => h !== beforePrints.get(f)).map(([f]) => f);
 
   if (unresolved(report)) {
     const what = TARGET ? `${TARGET.rule} in ${TARGET.file} is still reported (or new errors appeared)` : `${report.errors} error(s) remain`;
@@ -240,10 +254,16 @@ async function main() {
   if (touchedProtected.length) {
     return finish('failed', `Agent changed protected files (${touchedProtected.join(', ')}). Nothing committed — review the working tree.`);
   }
-  if (!changed.length) {
+  if (!changed.length && !NO_COMMIT) {
     return finish('failed', 'Review passes but the agent changed no files that could be committed.');
   }
-  if (skipped.length) step('note', `Not committing files that already had your own uncommitted changes: ${skipped.join(', ')}`);
+  if (NO_COMMIT) {
+    state.changedFiles = changed;
+    if (skipped.length) step('note', `The agent also edited files that already had your own changes: ${skipped.join(', ')}`);
+    step('changed', `Fixes left uncommitted in ${changed.length} file(s): ${changed.join(', ')} — review and commit them yourself.`);
+    return finish('resolved', `${TARGET ? `${TARGET.rule} in ${TARGET.file} resolved` : 'All spec errors resolved'} (not committed).`);
+  }
+  if (skipped.length) step('note', `The agent also edited files that had your own uncommitted changes; not committing them: ${skipped.join(', ')}`);
 
   state.status = 'committing';
   git('add', '--', ...changed);

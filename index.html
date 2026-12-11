@@ -716,7 +716,9 @@
         $('sr-run').disabled = busy;
         $('sr-fix').disabled = busy;
         $('sr-fix').textContent = busy ? 'Agent running…' : 'Fix all with agent';
-        $('sr-note').textContent = 'Auto-push after a successful fix: ' + (data.autopush ? 'on' : 'off') + ' (git config spec-review.autopush).';
+        $('sr-note').textContent = data.autocommit
+          ? 'Auto-commit after a fix: on · auto-push: ' + (data.autopush ? 'on' : 'off') + ' (git config spec-review.autocommit / spec-review.autopush).'
+          : 'Auto-commit: off — the agent resolves errors and leaves the changes for you to review and commit (git config spec-review.autocommit).';
       }
 
       let timer = null;

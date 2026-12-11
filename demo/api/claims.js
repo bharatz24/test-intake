@@ -12,10 +12,12 @@ router.get('/claims/:id', async (req, res) => {
   res.json(result.rows[0]);
 });
 
-router.post('/claims/:id/notes', async (req, res) => {
+router.post('/claims/:id/notes', async (req, res, next) => {
   try {
     await pool.query('INSERT INTO claim_notes (claim_id, note) VALUES ($1, $2)', [req.params.id, req.body.note]);
-  } catch (err) {} // EH003: empty catch
+  } catch (err) {
+    return next(err);
+  }
   res.status(201).end();
 });
 
