@@ -238,7 +238,12 @@
     .btn-link { border: 0; background: none; color: var(--accent); font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; padding: 4px 6px; }
     .btn-link:hover { text-decoration: underline; }
     .sr-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
-    .sr-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    .sr-table { width: 100%; min-width: 600px; border-collapse: collapse; font-size: .88rem; table-layout: fixed; }
+    .sr-table col.c-toggle { width: 40px; } .sr-table col.c-sev { width: 84px; } .sr-table col.c-rule { width: 70px; }
+    .sr-table col.c-loc { width: 30%; } .sr-table col.c-act { width: 104px; }
+    .sr-table .loc { overflow: hidden; text-overflow: ellipsis; }
+    .sr-detail dd { overflow-wrap: anywhere; }
+    .sr-detail pre.code { max-width: 100%; }
     .sr-table th { text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: #f7f8fc; padding: 9px 10px; border-bottom: 1px solid var(--line); }
     .sr-table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
     .sr-row { cursor: pointer; }
@@ -645,7 +650,7 @@
               '<td><span class="sev">' + esc(f.severity) + '</span></td>' +
               '<td class="rule">' + esc(f.rule) + '</td>' +
               '<td>' + esc(f.title) + '</td>' +
-              '<td class="loc">' + esc(f.file) + ':' + esc(f.line) + '</td>' +
+              '<td class="loc" title="' + esc(f.file) + ':' + esc(f.line) + '">' + esc(f.file) + ':' + esc(f.line) + '</td>' +
               '<td>' + btn + '</td>' +
             '</tr>' +
             '<tr class="sr-detail" id="sr-d-' + i + '"' + (open ? '' : ' hidden') + '><td colspan="6"><dl>' +
@@ -657,6 +662,7 @@
         }).join('');
 
         box.innerHTML = '<div class="sr-table-wrap"><table class="sr-table">' +
+          '<colgroup><col class="c-toggle"><col class="c-sev"><col class="c-rule"><col><col class="c-loc"><col class="c-act"></colgroup>' +
           '<thead><tr><th><span class="visually-hidden">Details</span></th><th>Severity</th><th>Rule</th><th>Problem</th><th>Location</th><th>Action</th></tr></thead>' +
           '<tbody>' + rows + '</tbody></table></div>';
       }
