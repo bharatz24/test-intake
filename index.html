@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>User Details – Test Intake</title>
+  <style>
+    :root {
+      --bg: #0f1020;
+      --ink: #1b1d2e;
+      --muted: #5f6378;
+      --line: #d9dbe6;
+      --accent: #5b5bf0;
+      --accent-dark: #4141c8;
+      --error: #d93a3a;
+      --success: #1f9d61;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+      background: #f5f6fb;
+      line-height: 1.5;
+    }
+
+    /* ---------- Hero ---------- */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      color: #fff;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(124, 92, 255, .55), transparent 45%),
+        radial-gradient(circle at 85% 70%, rgba(0, 200, 255, .35), transparent 45%),
+        var(--bg);
+      padding: 96px 24px 120px;
+      text-align: center;
+    }
+
+    .hero-inner { max-width: 720px; margin: 0 auto; }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: .8rem;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border: 1px solid rgba(255, 255, 255, .25);
+      border-radius: 999px;
+      margin-bottom: 20px;
+      color: rgba(255, 255, 255, .85);
+    }
+
+    .hero h1 {
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      line-height: 1.1;
+      margin: 0 0 18px;
+      letter-spacing: -.02em;
+    }
+
+    .hero p {
+      font-size: clamp(1rem, 2vw, 1.15rem);
+      color: rgba(255, 255, 255, .78);
+      margin: 0 auto 32px;
+      max-width: 560px;
+    }
+
+    .btn {
+      display: inline-block;
+      font: inherit;
+      font-weight: 600;
+      border: 0;
+      border-radius: 999px;
+      padding: 14px 30px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform .15s ease, background .15s ease, box-shadow .15s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(91, 91, 240, .35);
+    }
+
+    .btn-primary:hover { background: var(--accent-dark); transform: translateY(-1px); }
+    .btn:focus-visible { outline: 3px solid #a8a8ff; outline-offset: 3px; }
+
+    /* ---------- Form card ---------- */
+    main {
+      max-width: 760px;
+      margin: -72px auto 64px;
+      padding: 0 16px;
+      position: relative;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(20, 20, 60, .12);
+      padding: 40px;
+    }
+
+    .card h2 { margin: 0 0 4px; font-size: 1.5rem; }
+    .card .sub { margin: 0 0 28px; color: var(--muted); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px 24px;
+    }
+
+    .field { display: flex; flex-direction: column; }
+    .field.full { grid-column: 1 / -1; }
+
+    label { font-weight: 600; font-size: .92rem; margin-bottom: 6px; }
+    .req { color: var(--error); }
+    .optional { color: var(--muted); font-weight: 400; }
+
+    input, select {
+      font: inherit;
+      padding: 12px 14px;
+      border: 1.5px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(91, 91, 240, .15);
+    }
+
+    .field.invalid input,
+    .field.invalid select { border-color: var(--error); }
+    .field.invalid input:focus,
+    .field.invalid select:focus { box-shadow: 0 0 0 4px rgba(217, 58, 58, .15); }
+    .field.valid input,
+    .field.valid select { border-color: var(--success); }
+
+    .error {
+      color: var(--error);
+      font-size: .84rem;
+      min-height: 1.2em;
+      margin-top: 4px;
+    }
+
+    .hint { color: var(--muted); font-size: .8rem; margin-top: 4px; }
+
+    .checkbox {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .checkbox input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
+    .checkbox label { font-weight: 400; margin: 0; flex: 1; }
+    .checkbox .error { flex-basis: 100%; }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 28px;
+      flex-wrap: wrap;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1.5px solid var(--line);
+    }
+    .btn-ghost:hover { color: var(--ink); border-color: var(--muted); }
+
+    /* ---------- Success ---------- */
+    .success {
+      display: none;
+      margin-top: 24px;
+      padding: 18px 20px;
+      border-radius: var(--radius);
+      background: #e8f7ef;
+      border: 1px solid #b7e5cc;
+      color: #145c3a;
+    }
+    .success.show { display: block; animation: fade .3s ease; }
+    .success strong { display: block; margin-bottom: 6px; }
+    .success dl {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 4px 16px;
+      margin: 10px 0 0;
+      font-size: .9rem;
+    }
+    .success dt { font-weight: 600; }
+    .success dd { margin: 0; word-break: break-word; }
+
+    @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 16px 40px; }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 640px) {
+      .hero { padding: 72px 20px 100px; }
+      .card { padding: 28px 20px; border-radius: 16px; }
+      .grid { grid-template-columns: 1fr; }
+      .actions .btn { flex: 1; text-align: center; }
+      .success dl { grid-template-columns: 1fr; }
+      .success dd { margin-bottom: 6px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="hero">
+    <div class="hero-inner">
+      <span class="eyebrow">Test intake</span>
+      <h1>Tell us a little about yourself</h1>
+      <p>A sample user details page for testing layout, form behavior, and validation rules on desktop and mobile.</p>
+      <a href="#user-form" class="btn btn-primary" id="cta">Get started</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="form-title">
+      <h2 id="form-title">User details</h2>
+      <p class="sub">Fields marked <span class="req">*</span> are required.</p>
+
+      <form id="user-form" novalidate>
+        <div class="grid">
+          <div class="field">
+            <label for="firstName">First name <span class="req">*</span></label>
+            <input id="firstName" name="firstName" type="text" autocomplete="given-name" />
+            <div class="error" id="firstName-error" aria-live="polite"></div>
+          </div>
+
+          <div class="field">
+            <label for="lastName">Last name <span class="req">*</span></label>
+            <input id="lastName" name="lastName" type="text" autocomplete="family-name" />
+            <div class="error" id="lastName-error" aria-live="polite"></div>
+          </div>
+
+          <div class="field">
+            <label for="email">Email <span class="req">*</span></label>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" />
+            <div class="error" id="email-error" aria-live="polite"></div>
+          </div>
+
+          <div class="field">
+            <label for="mobile">Mobile number <span class="req">*</span></label>
+            <input id="mobile" name="mobile" type="tel" autocomplete="tel" placeholder="+1 555 123 4567" />
+            <div class="error" id="mobile-error" aria-live="polite"></div>
+          </div>
+
+          <div class="field">
+            <label for="dob">Date of birth <span class="optional">(optional)</span></label>
+            <input id="dob" name="dob" type="date" />
+            <div class="error" id="dob-error" aria-live="polite"></div>
+          </div>
+
+          <div class="field">
+            <label for="country">Country <span class="req">*</span></label>
+            <select id="country" name="country">
+              <option value="">Select a country</option>
+              <option>India</option>
+              <option>United States</option>
+              <option>United Kingdom</option>
+              <option>Canada</option>
+              <option>Australia</option>
+              <option>Other</option>
+            </select>
+            <div class="error" id="country-error" aria-live="polite"></div>
+          </div>
+
+          <div class="field">
+            <label for="password">Password <span class="req">*</span></label>
+            <input id="password" name="password" type="password" autocomplete="new-password" />
+            <div class="hint">At least 8 characters, with a letter and a number.</div>
+            <div class="error" id="password-error" aria-live="polite"></div>
+          </div>
+
+          <div class="field">
+            <label for="confirmPassword">Confirm password <span class="req">*</span></label>
+            <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" />
+            <div class="error" id="confirmPassword-error" aria-live="polite"></div>
+          </div>
+
+          <div class="field full checkbox">
+            <input id="terms" name="terms" type="checkbox" />
+            <label for="terms">I agree to the terms and conditions <span class="req">*</span></label>
+            <div class="error" id="terms-error" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">Submit details</button>
+          <button type="reset" class="btn btn-ghost">Clear</button>
+        </div>
+      </form>
+
+      <div class="success" id="success" role="status" tabindex="-1"></div>
+    </section>
+  </main>
+
+  <footer>Testing page — no data leaves your browser.</footer>
+
+  <script>
+    (function () {
+      const form = document.getElementById('user-form');
+      const success = document.getElementById('success');
+
+      const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+      // Optional leading +, then 10–15 digits once spaces, dashes, dots and brackets are removed.
+      const MOBILE_RE = /^\+?\d{10,15}$/;
+
+      const rules = {
+        firstName: v => !v.trim() ? 'First name is required.'
+          : v.trim().length < 2 ? 'First name must be at least 2 characters.' : '',
+        lastName: v => !v.trim() ? 'Last name is required.' : '',
+        email: v => !v.trim() ? 'Email is required.'
+          : !EMAIL_RE.test(v.trim()) ? 'Enter a valid email address, like name@example.com.' : '',
+        mobile: v => {
+          if (!v.trim()) return 'Mobile number is required.';
+          const cleaned = v.replace(/[\s\-().]/g, '');
+          return MOBILE_RE.test(cleaned) ? '' : 'Enter a valid mobile number (10–15 digits, optional +).';
+        },
+        dob: v => {
+          if (!v) return '';
+          return new Date(v) > new Date() ? 'Date of birth cannot be in the future.' : '';
+        },
+        country: v => !v ? 'Please select a country.' : '',
+        password: v => !v ? 'Password is required.'
+          : v.length < 8 ? 'Password must be at least 8 characters.'
+          : !(/[A-Za-z]/.test(v) && /\d/.test(v)) ? 'Password must include a letter and a number.' : '',
+        confirmPassword: v => !v ? 'Please confirm your password.'
+          : v !== form.password.value ? 'Passwords do not match.' : '',
+        terms: (_, el) => el.checked ? '' : 'You must accept the terms to continue.'
+      };
+
+      const touched = new Set();
+
+      function validateField(name) {
+        const el = form.elements[name];
+        const message = rules[name](el.value, el);
+        const field = el.closest('.field');
+        const errorEl = document.getElementById(name + '-error');
+
+        errorEl.textContent = message;
+        field.classList.toggle('invalid', !!message);
+        field.classList.toggle('valid', !message && el.type !== 'checkbox' && el.value !== '');
+        el.setAttribute('aria-invalid', message ? 'true' : 'false');
+        if (message) el.setAttribute('aria-describedby', errorEl.id);
+        else el.removeAttribute('aria-describedby');
+        return !message;
+      }
+
+      Object.keys(rules).forEach(name => {
+        const el = form.elements[name];
+        const evt = el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'blur';
+        el.addEventListener(evt, () => { touched.add(name); validateField(name); });
+        el.addEventListener('input', () => {
+          if (touched.has(name)) validateField(name);
+          // Re-check the confirmation whenever the password changes.
+          if (name === 'password' && touched.has('confirmPassword')) validateField('confirmPassword');
+        });
+      });
+
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        success.classList.remove('show');
+
+        let firstInvalid = null;
+        Object.keys(rules).forEach(name => {
+          touched.add(name);
+          if (!validateField(name) && !firstInvalid) firstInvalid = form.elements[name];
+        });
+
+        if (firstInvalid) {
+          firstInvalid.focus();
+          return;
+        }
+
+        const data = Object.fromEntries(new FormData(form));
+        const rows = [
+          ['Name', `${data.firstName.trim()} ${data.lastName.trim()}`],
+          ['Email', data.email.trim()],
+          ['Mobile', data.mobile.trim()],
+          ['Date of birth', data.dob || '—'],
+          ['Country', data.country]
+        ];
+
+        success.innerHTML = '<strong>Success! Your details were submitted.</strong>' +
+          '<dl></dl>';
+        const dl = success.querySelector('dl');
+        rows.forEach(([k, v]) => {
+          const dt = document.createElement('dt'); dt.textContent = k;
+          const dd = document.createElement('dd'); dd.textContent = v;
+          dl.append(dt, dd);
+        });
+
+        success.classList.add('show');
+        success.focus();
+        resetState();
+        form.reset();
+      });
+
+      form.addEventListener('reset', () => {
+        resetState();
+        if (!success.contains(document.activeElement)) success.classList.remove('show');
+      });
+
+      function resetState() {
+        touched.clear();
+        form.querySelectorAll('.field').forEach(f => f.classList.remove('invalid', 'valid'));
+        form.querySelectorAll('.error').forEach(e => (e.textContent = ''));
+        form.querySelectorAll('[aria-invalid]').forEach(el => {
+          el.removeAttribute('aria-invalid');
+          el.removeAttribute('aria-describedby');
+        });
+      }
+
+      // Smooth scroll to the form and focus the first field from the CTA.
+      document.getElementById('cta').addEventListener('click', e => {
+        e.preventDefault();
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setTimeout(() => form.firstName.focus({ preventScroll: true }), 400);
+      });
+    })();
+  </script>
+</body>
+</html>
