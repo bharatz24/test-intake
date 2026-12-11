@@ -31,8 +31,6 @@ const AGENT_TIMEOUT_MS = 15 * 60_000;
 // Files the agent must never change.
 const PROTECTED = [/^error-handling-spec\.md$/, /^scripts\/spec-review\//, /^\.github\//, /^\.githooks\//, /^\.claude\//];
 
-fs.mkdirSync(DIR, { recursive: true });
-
 const state = {
   runId: `run_${Date.now()}`,
   mode: FIX ? (PUSH ? 'review + fix + push' : 'review + fix') : 'review only',
@@ -66,9 +64,23 @@ function git(...a) {
   return r.stdout.trim();
 }
 
+export function parsePorcelainZ(out) {
+  // Entries are "XY path\0"; renames are "XY new\0old\0". Never trim: X may be a space.
+  const files = new Set();
+  const parts = out.split('\0');
+  for (let i = 0; i < parts.length; i++) {
+    const entry = parts[i];
+    if (entry.length < 4) continue;
+    files.add(entry.slice(3));
+    if (entry[0] === 'R' || entry[0] === 'C') i++; // skip the rename source
+  }
+  return files;
+}
+
 function dirtyFiles() {
-  const out = git('status', '--porcelain', '--untracked-files=all');
-  return new Set(out.split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, '').split(' -> ').pop()));
+  const r = spawnSync('git', ['status', '--porcelain', '-z', '--untracked-files=all'], { cwd: ROOT, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`git status failed: ${r.stderr.trim()}`);
+  return parsePorcelainZ(r.stdout);
 }
 
 function review(label) {
@@ -219,8 +231,11 @@ async function main() {
   finish('resolved', `All spec errors resolved${PUSH ? ' and pushed' : ''}.`);
 }
 
-main().catch((err) => {
-  state.error = err.message;
-  finish('error', err.message);
-  process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  fs.mkdirSync(DIR, { recursive: true });
+  main().catch((err) => {
+    state.error = err.message;
+    finish('error', err.message);
+    process.exitCode = 1;
+  });
+}

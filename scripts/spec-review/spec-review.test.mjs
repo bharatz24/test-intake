@@ -114,3 +114,9 @@ test('EH000 catalog drift', () => {
   assert.ok(found.some((f) => /MADE_UP is in the skill catalog but not in the spec/.test(f.message)));
   assert.ok(found.some((f) => /CONFLICT is in the spec but missing/.test(f.message)));
 });
+
+test('orchestrator parses git status -z without losing characters', async () => {
+  const { parsePorcelainZ } = await import('./orchestrate.mjs');
+  const files = parsePorcelainZ(' M demo/api/policies.js\0?? demo/api/new.js\0R  b.js\0a.js\0M  index.html\0');
+  assert.deepEqual([...files], ['demo/api/policies.js', 'demo/api/new.js', 'b.js', 'index.html']);
+});
